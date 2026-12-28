@@ -63,6 +63,17 @@
     .answer-key h2 { font-weight: 800; color: #fff; margin: 1rem 0 0.5rem; }
     .answer-key p { margin: 0.4rem 0; }
     .answer-key blockquote { border-left: 3px solid rgba(52,211,153,0.5); padding-left: 0.8rem; margin: 0.4rem 0 0.9rem; }
+    #fx-bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+    #fx-bg span { position: absolute; bottom: -40px; opacity: 0; animation: rise linear infinite; }
+    @keyframes rise { 10% { opacity: 0.28; } 90% { opacity: 0.18; } to { transform: translateY(-112vh) rotate(360deg); opacity: 0; } }
+    button { position: relative; overflow: hidden; }
+    .ripple { position: absolute; border-radius: 50%; background: rgba(255,255,255,0.35); pointer-events: none; }
+    .btn-bun::after { content: ''; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%; transform: skewX(-20deg);
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent); animation: shine 3.5s ease-in-out infinite; }
+    @keyframes shine { 60%, 100% { left: 130%; } }
+    section.glass-card, button.glass-card { transition: transform 0.2s, box-shadow 0.2s; }
+    button.glass-card:hover { transform: translateY(-4px); box-shadow: 0 20px 40px -18px rgba(251,146,60,0.45); }
+    .aura { animation: float 3.2s ease-in-out infinite; }
     .option-btn { transition: all 0.18s ease; }
     .option-btn:hover:not(:disabled) {
       transform: translateY(-2px);
@@ -77,6 +88,7 @@
   </style>
 </head>
 <body class="text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500/40 selection:text-white">
+  <div id="fx-bg" aria-hidden="true"></div>
   <div id="app" class="flex-1 flex flex-col w-full max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-7"></div>
   <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
@@ -398,6 +410,14 @@
       cool:   { label: 'Kính ngầu', art: '<path d="M27 55 H93" stroke="#0f172a" stroke-width="4"/><rect x="30" y="54" width="26" height="17" rx="7" fill="#0f172a"/><rect x="64" y="54" width="26" height="17" rx="7" fill="#0f172a"/><path d="M36 58 l8 0 M70 58 l8 0" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>' },
       gamer:  { label: 'Game thủ', art: '<path d="M18 62 C14 2 106 2 102 62" fill="none" stroke="#334155" stroke-width="7"/><rect x="7" y="52" width="17" height="28" rx="8" fill="#ec4899"/><rect x="96" y="52" width="17" height="28" rx="8" fill="#ec4899"/>' }
     };
+    // Skin bóng đá: áo đấu có số và quả bóng
+    [['st7', 'Số 7 Tốc Độ', 7, '#dc2626'], ['st10', 'Số 10 Phù Thủy', 10, '#2563eb'], ['st5', 'Số 5 Nhạc Trưởng', 5, '#475569'],
+     ['st9', 'Số 9 Sát Thủ', 9, '#16a34a'], ['st11', 'Số 11 Ảo Thuật', 11, '#d97706'], ['gk1', 'Số 1 Thủ Môn', 1, '#7c3aed']]
+      .forEach(([key, label, no, color]) => SKINS[key] = { label, art:
+        `<path d="M15 76 L34 82 Q60 90 86 82 L105 76 C100 91 82 95 60 95 C38 95 20 91 15 76Z" fill="${color}"/>
+         <path d="M20 43 Q60 28 100 43" fill="none" stroke="${color}" stroke-width="5"/>
+         <text x="60" y="94" font-size="12" font-weight="900" text-anchor="middle" fill="#fff" font-family="Arial">${no}</text>
+         <circle cx="14" cy="87" r="11" fill="#fff" stroke="#0f172a" stroke-width="2"/><path d="M14 82 l5 3.5 -2 5.5 -6 0 -2 -5.5Z" fill="#0f172a"/>` });
     // Tài khoản cũ chưa chọn hệ hoặc skin sẽ dùng mặc định
     const elementOf = c => Object.hasOwn(ELEMENTS, c?.element) ? c.element : 'fire';
     const skinOf = c => Object.hasOwn(SKINS, c?.skin) ? c.skin : 'basic';
@@ -449,7 +469,7 @@
       const before = rankOf(stats.rp);
       stats.rp += n; state.sessionRP += n; saveStats();
       const after = rankOf(stats.rp);
-      if (after.full !== before.full) { showToast(`Thăng hạng: ${after.full}! 🎉`, 'success'); confetti(); }
+      if (after.full !== before.full) { fxRankUp(stats.rp); }
     }
     function renderRankCard() {
       const r = rankOf(stats.rp);
@@ -597,6 +617,72 @@
           { duration: 1600 + Math.random() * 1400, easing: 'ease-in' }).onfinish = () => c.remove();
       }
     }
+    // ===== HIỆU ỨNG =====
+    const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let lastTap = { x: innerWidth / 2, y: innerHeight / 2 };
+    let bgKey = null;
+    function temp(css, html = '') {
+      const el = document.createElement('div');
+      el.style.cssText = 'position:fixed;pointer-events:none;z-index:90;' + css;
+      el.innerHTML = html;
+      document.body.appendChild(el);
+      return el;
+    }
+    function play(el, frames, ms) { el.animate(frames, { duration: ms, easing: 'ease-out', fill: 'forwards' }).onfinish = () => el.remove(); }
+    function fxAnswer(ok) {
+      if (calm() || !settings.instantFeedback) return;
+      play(temp(`inset:0;box-shadow:inset 0 0 120px 20px ${ok ? '#34d399' : '#f43f5e'}`), [{ opacity: 0.8 }, { opacity: 0 }], 600);
+      const icons = ok ? [ELEMENTS[elementOf(profile)].icon, '✨', '⭐'] : ['💨'];
+      for (let i = 0; i < (ok ? 16 : 5); i++) {
+        const a = Math.random() * Math.PI * 2, d = 50 + Math.random() * 110;
+        play(temp(`left:${lastTap.x}px;top:${lastTap.y}px;font-size:${14 + Math.random() * 14}px`, icons[i % icons.length]),
+          [{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) scale(0.3)`, opacity: 0 }], 800);
+      }
+      const streak = ok ? state.streak + 1 : 0;
+      if (streak >= 3) play(temp('left:50%;top:22%;font:900 40px sans-serif;color:#fbbf24;text-shadow:0 0 24px #f97316;white-space:nowrap', `🔥 COMBO x${streak}`),
+        [{ transform: 'translateX(-50%) scale(0.4)', opacity: 0 }, { transform: 'translateX(-50%) scale(1.15)', opacity: 1, offset: 0.3 }, { transform: 'translateX(-50%) translateY(-30px) scale(1)', opacity: 0 }], 1100);
+    }
+    function fxRankUp(rp) {
+      confetti();
+      if (calm()) return;
+      const r = rankOf(rp);
+      play(temp('inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,4,12,0.75)',
+        `<div style="text-align:center"><div style="width:160px;height:172px;margin:auto;filter:drop-shadow(0 0 28px ${r.color})">${rankBadge(rp)}</div>
+         <div style="font:900 16px sans-serif;letter-spacing:4px;color:#fff;margin-top:12px">THĂNG HẠNG</div>
+         <div style="font:900 40px sans-serif;color:${r.color}">${r.full}</div></div>`),
+        [{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], 2600);
+    }
+    function fxBackground() {
+      const key = profile ? elementOf(profile) : 'guest';
+      if (key === bgKey) return;
+      bgKey = key;
+      const icon = profile ? ELEMENTS[key].icon : '🥟';
+      document.getElementById('fx-bg').innerHTML = calm() ? '' : Array.from({ length: 16 }, (_, i) =>
+        `<span style="left:${(i * 6.3 + Math.random() * 4)}%;font-size:${12 + Math.random() * 18}px;animation-duration:${12 + Math.random() * 14}s;animation-delay:-${Math.random() * 20}s">${icon}</span>`).join('');
+    }
+    function fxAfterRender() {
+      fxBackground();
+      const hero = document.querySelector('header .mascot');
+      if (hero && profile) hero.style.filter = `drop-shadow(0 0 22px ${ELEMENTS[elementOf(profile)].line})`;
+      if (state.view === 'results' && !state.counted) {
+        state.counted = true;
+        const total = state.questions.length;
+        const right = state.questions.filter(q => state.answers[q.id]?.isCorrect).length;
+        if (total && right / total >= 0.8) confetti();
+      }
+    }
+    document.addEventListener('pointerdown', e => {
+      lastTap = { x: e.clientX, y: e.clientY };
+      const btn = e.target.closest('button');
+      if (!btn || btn.disabled || calm()) return;
+      const box = btn.getBoundingClientRect(), size = Math.max(box.width, box.height);
+      const dot = document.createElement('span');
+      dot.className = 'ripple';
+      dot.style.cssText = `width:${size}px;height:${size}px;left:${e.clientX - box.left - size / 2}px;top:${e.clientY - box.top - size / 2}px`;
+      btn.appendChild(dot);
+      play(dot, [{ transform: 'scale(0)', opacity: 1 }, { transform: 'scale(2)', opacity: 0 }], 550);
+    });
+
     function renderExtras() {
       const done = stats.daily?.date === today() ? stats.daily.correct : 0;
       const alive = stats.days && (stats.days.last === today() || stats.days.last === today(-1));
@@ -839,6 +925,7 @@
         hidden: [],
         custom: !!custom,
         rpNote: '',
+        counted: false,
         answers: {},
         tfDraft: {},
         essayRevealed: false,
@@ -849,6 +936,7 @@
     }
 
     function mark(id, ok) {
+      fxAnswer(ok);
       if (!stats.completedIds.includes(id)) stats.completedIds.push(id);
       if (ok) stats.weakIds = stats.weakIds.filter(x => x !== id);
       else if (!stats.weakIds.includes(id)) stats.weakIds.push(id);
@@ -990,6 +1078,7 @@
         }
       } else app.innerHTML = renderResults();
       syncTimer();
+      fxAfterRender();
     }
 
     const MASCOT = `
@@ -1132,7 +1221,7 @@
             <div class="flex items-center gap-3">
               <button onclick="editCharacter()" aria-label="Chỉnh sửa nhân vật" class="w-14 h-14 p-1 rounded-2xl bg-orange-500/15 border border-orange-400/40">${bunSVG(me)}</button>
               <div>
-                <div class="font-extrabold text-white leading-tight">${esc(me.name)}</div>
+                <button onclick="editCharacter()" class="block font-extrabold text-white leading-tight text-left">${esc(me.name)} <span class="text-xs">✏️ Đổi tên</span></button>
                 <div class="text-xs text-slate-400">@${esc(me.username)} • ${ELEMENTS[elementOf(me)].label}</div>
               </div>
             </div>
