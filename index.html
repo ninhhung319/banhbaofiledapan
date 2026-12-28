@@ -85,6 +85,12 @@
     ::-webkit-scrollbar-track { background: #0b0f19; }
     ::-webkit-scrollbar-thumb { background: #374151; border-radius: 9999px; }
     ::-webkit-scrollbar-thumb:hover { background: #4b5563; }
+    .update-banner {
+      background: linear-gradient(90deg, rgba(251, 191, 36, 0.18), rgba(251, 146, 60, 0.18));
+      border-bottom: 1px solid rgba(251, 191, 36, 0.35);
+      color: #fde68a;
+      backdrop-filter: blur(10px);
+    }
   </style>
 </head>
 <body class="text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500/40 selection:text-white">
@@ -943,6 +949,36 @@
       el.textContent = msg;
       c.appendChild(el);
       setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .25s'; setTimeout(() => el.remove(), 260); }, 2100);
+    }
+
+    // Thông báo cập nhật web (hiện 1 lần mỗi ngày)
+    function showUpdateNotice() {
+      const KEY = 'bb_update_seen';
+      const today = new Date().toDateString();
+      if (localStorage.getItem(KEY) === today) return;
+      if (document.getElementById('update-banner')) return;
+
+      const banner = document.createElement('div');
+      banner.id = 'update-banner';
+      banner.className = 'update-banner fixed top-0 left-0 right-0 z-[60] px-4 py-3 text-center text-sm font-semibold flex flex-wrap items-center justify-center gap-3 shadow-lg';
+      banner.innerHTML = `
+        <span>🔄 Web đôi khi được cập nhật. Nếu thấy lỗi hoặc giao diện cũ, hãy <b>tải lại trang</b> nhé!</span>
+        <button type="button" onclick="dismissUpdateNotice()" class="px-3 py-1 rounded-lg bg-amber-500/30 hover:bg-amber-500/50 text-amber-100 text-xs font-bold transition">
+          Đã hiểu
+        </button>
+        <button type="button" onclick="location.reload()" class="px-3 py-1 rounded-lg bg-orange-500/40 hover:bg-orange-500/60 text-orange-50 text-xs font-bold transition">
+          Tải lại ngay
+        </button>
+      `;
+      document.body.prepend(banner);
+      // đẩy nội dung xuống một chút để không bị che
+      document.body.style.paddingTop = '52px';
+    }
+    function dismissUpdateNotice() {
+      localStorage.setItem('bb_update_seen', new Date().toDateString());
+      const el = document.getElementById('update-banner');
+      if (el) el.remove();
+      document.body.style.paddingTop = '';
     }
 
     function setSubject(subj) { SoundFX.click(); state.subject = subj; render(); }
@@ -2239,6 +2275,9 @@
 
     if (auth) auth.onAuthStateChanged(onUser);
     else { authBusy = false; render(); }
+
+    // Hiện banner thông báo cập nhật sau 1.8s
+    setTimeout(showUpdateNotice, 1800);
   </script>
 </body>
 </html>
