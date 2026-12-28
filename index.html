@@ -452,6 +452,42 @@
       });
     // Tài khoản cũ chưa chọn hệ hoặc skin sẽ dùng mặc định
     const elementOf = c => Object.hasOwn(ELEMENTS, c?.element) ? c.element : 'fire';
+
+    // Chiêu thức theo hệ + chống lạm dụng
+    const SKILLS = {
+      fire:    { name: 'Hỏa Cầu',    emoji: '🔥', desc: 'Thiêu đốt điểm của đối thủ' },
+      ice:     { name: 'Băng Phong', emoji: '❄️', desc: 'Đóng băng, trừ điểm đối thủ' },
+      thunder: { name: 'Lôi Kích',   emoji: '⚡', desc: 'Sét đánh, trừ điểm đối thủ' },
+      water:   { name: 'Thủy Xạ',    emoji: '💧', desc: 'Tia nước, trừ điểm đối thủ' },
+      wind:    { name: 'Phong Nhẫn', emoji: '🌪️', desc: 'Lốc xoáy, trừ điểm đối thủ' },
+      earth:   { name: 'Địa Chấn',   emoji: '🪨', desc: 'Rung chuyển, trừ điểm đối thủ' }
+    };
+    const SKILL_LIMIT = 3;          // tối đa 3 chiêu / ngày
+    const SKILL_COOLDOWN_MS = 30 * 60 * 1000; // 30 phút giữa 2 chiêu
+    const SKILL_COST_XP = 15;       // tốn 15 XP mỗi lần
+    const SKILL_DAMAGE = 8;         // trừ 8 RP đối thủ
+    const SKILL_MIN_RP = 30;        // cần ít nhất 30 RP mới dùng được
+    const SKILL_TARGET_MIN_RP = 20; // không đánh người dưới 20 RP
+
+    function skillState() {
+      const d = today();
+      if (!stats.skill || stats.skill.day !== d) stats.skill = { day: d, used: 0, lastAt: 0, targets: {} };
+      stats.skill.targets ??= {};
+      return stats.skill;
+    }
+    function skillReady() {
+      const s = skillState();
+      if ((stats.rp || 0) < SKILL_MIN_RP) return { ok: false, reason: `Cần ít nhất ${SKILL_MIN_RP} RP để mở chiêu.` };
+      if ((stats.xp || 0) < SKILL_COST_XP) return { ok: false, reason: `Cần ${SKILL_COST_XP} XP để dùng chiêu.` };
+      if (s.used >= SKILL_LIMIT) return { ok: false, reason: `Hết lượt hôm nay (${SKILL_LIMIT}/${SKILL_LIMIT}).` };
+      const wait = SKILL_COOLDOWN_MS - (Date.now() - (s.lastAt || 0));
+      if (wait > 0) {
+        const m = Math.ceil(wait / 60000);
+        return { ok: false, reason: `Hồi chiêu còn ~${m} phút.` };
+      }
+      return { ok: true };
+    }
+
     const skinOf = c => Object.hasOwn(SKINS, c?.skin) ? c.skin : 'basic';
     function bunSVG(c) {
       const e = ELEMENTS[elementOf(c)];
@@ -561,7 +597,7 @@
       locked: false
     };
 
-    function emptyStats() { return { xp: 0, rp: 0, bestStreak: 0, completedIds: [], weakIds: [] }; }
+    function emptyStats() { return { xp: 0, rp: 0, bestStreak: 0, completedIds: [], weakIds: [], skill: { day: '', used: 0, lastAt: 0, targets: {} } }; }
     // ===== TÍNH NĂNG THÊM: chỉnh số liệu tại đây =====
     const SPEED_SECONDS = 15, SPEED_COUNT = 10, DAILY_GOAL = 10, DAILY_REWARD = 20, LIFELINES = 3;
     const today = (offset = 0) => new Date(Date.now() + offset * 86400000).toLocaleDateString('en-CA');
@@ -889,6 +925,7 @@
         render();
         leaving = false; beat().then(loadOnline);
         showToast(`Chào mừng ${profile.name}!`, 'success');
+        applyIncomingHits();
       } catch (e) {
         authBusy = false;
         await auth.signOut();
@@ -951,11 +988,17 @@
       setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .25s'; setTimeout(() => el.remove(), 260); }, 2100);
     }
 
-    // Thông báo cập nhật web (hiện 1 lần mỗi ngày)
+    // Thông báo cập nhật web (hiện 1 lần mỗi ngày, an toàn với sandbox)
+    function lsGet(key) {
+      try { return localStorage.getItem(key); } catch (e) { return null; }
+    }
+    function lsSet(key, val) {
+      try { localStorage.setItem(key, val); } catch (e) {}
+    }
     function showUpdateNotice() {
       const KEY = 'bb_update_seen';
       const today = new Date().toDateString();
-      if (localStorage.getItem(KEY) === today) return;
+      if (lsGet(KEY) === today) return;
       if (document.getElementById('update-banner')) return;
 
       const banner = document.createElement('div');
@@ -971,11 +1014,10 @@
         </button>
       `;
       document.body.prepend(banner);
-      // đẩy nội dung xuống một chút để không bị che
       document.body.style.paddingTop = '52px';
     }
     function dismissUpdateNotice() {
-      localStorage.setItem('bb_update_seen', new Date().toDateString());
+      lsSet('bb_update_seen', new Date().toDateString());
       const el = document.getElementById('update-banner');
       if (el) el.remove();
       document.body.style.paddingTop = '';
@@ -1039,6 +1081,7 @@
         rpNote: '',
         counted: false,
         answers: {},
+        scoredIds: {},
         tfDraft: {},
         essayRevealed: false,
         essayDraftText: '',
@@ -1074,7 +1117,10 @@
     }
     const isRight = (q, i) => i === q.correct || !!q.alt?.includes(i);
     function selectMCQ(idx) {
-      if (state.locked || state.hidden.includes(idx)) return;
+      if (state.hidden.includes(idx)) return;
+      // Cho phép đổi đáp án khi đang xem lại câu (không phải duel/speed)
+      if (state.locked && canFreeNav()) state.locked = false;
+      if (state.locked) return;
       const q = state.questions[state.currentIndex];
       const ok = isRight(q, idx);
       state.answers[q.id] = { isCorrect: ok, userVal: idx, correctVal: q.correct };
@@ -1082,13 +1128,19 @@
       mark(q.id, ok); bumpStreak(ok);
       if (ok && state.timed) addXP(timeLeft);
       if (state.exam) return nextQuestion();
-      if (ok) { const b = state.streak >= 3 ? 5 : 0; addXP(10 + b); SoundFX.correct(); if (state.streak >= 3) showToast(`Combo x${state.streak}! +${10 + b} XP 🔥`, 'amber'); }
-      else SoundFX.wrong();
+      if (!state.scoredIds[q.id]) {
+        state.scoredIds[q.id] = true;
+        if (ok) { const b = state.streak >= 3 ? 5 : 0; addXP(10 + b); SoundFX.correct(); if (state.streak >= 3) showToast(`Combo x${state.streak}! +${10 + b} XP 🔥`, 'amber'); }
+        else SoundFX.wrong();
+      } else {
+        if (ok) SoundFX.correct(); else SoundFX.wrong();
+      }
       render();
       autoNext();
     }
 
     function selectTF(label, val) {
+      if (state.locked && canFreeNav()) { state.locked = false; }
       if (state.locked) return;
       SoundFX.click();
       state.tfDraft[label] = val;
@@ -1096,6 +1148,7 @@
     }
 
     function submitTF() {
+      if (state.locked && canFreeNav()) state.locked = false;
       if (state.locked) return;
       const q = state.questions[state.currentIndex];
       if (!q.statements.every(s => typeof state.tfDraft[s.label] === 'boolean')) {
@@ -1111,10 +1164,17 @@
       state.answers[q.id] = { isCorrect: allOk, rightCount: right, totalSub: q.statements.length, subDetails };
       state.locked = true;
       mark(q.id, allOk); bumpStreak(allOk);
-      addXP(right * 5);
-      if (state.exam) return nextQuestion();
-      if (allOk) { SoundFX.correct(); showToast(`Xuất sắc ${right}/${q.statements.length}! +${right*5} XP`, 'success'); }
-      else { SoundFX.wrong(); showToast(`Đúng ${right}/${q.statements.length} ý! +${right*5} XP`, 'info'); }
+      if (!state.scoredIds[q.id]) {
+        state.scoredIds[q.id] = true;
+        addXP(right * 5);
+        if (state.exam) return nextQuestion();
+        if (allOk) { SoundFX.correct(); showToast(`Xuất sắc ${right}/${q.statements.length}! +${right*5} XP`, 'success'); }
+        else { SoundFX.wrong(); showToast(`Đúng ${right}/${q.statements.length} ý! +${right*5} XP`, 'info'); }
+      } else {
+        if (state.exam) return nextQuestion();
+        if (allOk) SoundFX.correct(); else SoundFX.wrong();
+        showToast('Đã cập nhật đáp án câu này.', 'info');
+      }
       render();
     }
 
@@ -1122,6 +1182,7 @@
       return s.trim().replace(',', '.');
     }
     function submitShort() {
+      if (state.locked && canFreeNav()) state.locked = false;
       if (state.locked) return;
       const inp = document.getElementById('short-input');
       if (!inp) return;
@@ -1133,8 +1194,14 @@
       state.locked = true;
       mark(q.id, ok); bumpStreak(ok);
       if (state.exam) return nextQuestion();
-      if (ok) { addXP(15); SoundFX.correct(); showToast('Chính xác! +15 XP', 'success'); }
-      else { SoundFX.wrong(); showToast(settings.instantFeedback ? `Chưa đúng! Đáp án: ${q.answer.replace('.', ',')}` : 'Đã ghi nhận câu trả lời', settings.instantFeedback ? 'error' : 'info'); }
+      if (!state.scoredIds[q.id]) {
+        state.scoredIds[q.id] = true;
+        if (ok) { addXP(15); SoundFX.correct(); showToast('Chính xác! +15 XP', 'success'); }
+        else { SoundFX.wrong(); showToast(settings.instantFeedback ? `Chưa đúng! Đáp án: ${q.answer.replace('.', ',')}` : 'Đã ghi nhận câu trả lời', settings.instantFeedback ? 'error' : 'info'); }
+      } else {
+        if (ok) { SoundFX.correct(); showToast('Đã cập nhật đáp án.', 'success'); }
+        else { SoundFX.wrong(); showToast(settings.instantFeedback ? `Chưa đúng! Đáp án: ${q.answer.replace('.', ',')}` : 'Đã cập nhật đáp án.', settings.instantFeedback ? 'error' : 'info'); }
+      }
       render();
     }
 
@@ -1155,12 +1222,79 @@
       nextQuestion();
     }
 
+    function canFreeNav() {
+      // Không cho nhảy câu khi đấu tốc độ / đấu 1-1 (tránh gian lận thời gian)
+      return !(state.timed || state.duel);
+    }
+    function restoreQuestionState(i) {
+      const q = state.questions[i];
+      state.currentIndex = i;
+      state.hidden = [];
+      state.tfDraft = {};
+      state.essayRevealed = false;
+      state.essayDraftText = '';
+      const ans = state.answers[q.id];
+      if (ans) {
+        state.locked = true;
+        if (q.type === 'tf' && ans.subDetails) {
+          Object.keys(ans.subDetails).forEach(lab => { state.tfDraft[lab] = ans.subDetails[lab].user; });
+        }
+        if (q.type === 'essay') state.essayRevealed = true;
+      } else {
+        state.locked = false;
+      }
+    }
+    function goToQuestion(i) {
+      if (!canFreeNav()) return showToast('Chế độ này không cho nhảy câu.', 'amber');
+      if (i < 0 || i >= state.questions.length) return;
+      if (i === state.currentIndex) return;
+      SoundFX.click();
+      restoreQuestionState(i);
+      render();
+      try { document.getElementById('qnav-' + i)?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); } catch (e) {}
+    }
+    function prevQuestion() {
+      if (state.currentIndex <= 0) return;
+      if (!canFreeNav()) return showToast('Chế độ này không cho quay lại.', 'amber');
+      SoundFX.click();
+      restoreQuestionState(state.currentIndex - 1);
+      render();
+    }
     function nextQuestion() {
       SoundFX.click();
       if (state.currentIndex < state.questions.length - 1) {
-        state.currentIndex++; state.hidden = []; state.tfDraft = {}; state.essayRevealed = false; state.essayDraftText = ''; state.locked = false;
+        if (canFreeNav()) restoreQuestionState(state.currentIndex + 1);
+        else {
+          state.currentIndex++;
+          state.hidden = []; state.tfDraft = {}; state.essayRevealed = false; state.essayDraftText = ''; state.locked = false;
+        }
         render();
       } else finishSession();
+    }
+    function renderQuestionNav() {
+      if (!canFreeNav()) return '';
+      const total = state.questions.length;
+      const buttons = state.questions.map((q, i) => {
+        const ans = state.answers[q.id];
+        let cls = 'bg-slate-800 text-slate-300 border-slate-700';
+        if (i === state.currentIndex) cls = 'bg-indigo-600 text-white border-indigo-400 ring-2 ring-indigo-300/50';
+        else if (ans?.isCorrect) cls = 'bg-emerald-600/80 text-white border-emerald-400';
+        else if (ans && ans.isCorrect === false) cls = 'bg-rose-600/80 text-white border-rose-400';
+        else if (ans) cls = 'bg-amber-600/70 text-white border-amber-400';
+        return `<button id="qnav-${i}" type="button" onclick="goToQuestion(${i})" class="w-9 h-9 rounded-lg text-xs font-black border ${cls} hover:brightness-110 transition" title="Câu ${i + 1}">${i + 1}</button>`;
+      }).join('');
+      const done = state.questions.filter(q => state.answers[q.id]).length;
+      return `<div class="glass-card rounded-2xl p-3 space-y-2">
+        <div class="flex items-center justify-between gap-2 text-xs font-bold text-slate-400">
+          <span>📋 Chọn câu hỏi</span>
+          <span>Đã làm ${done}/${total}</span>
+        </div>
+        <div class="flex gap-1.5 overflow-x-auto pb-1">${buttons}</div>
+        <div class="flex gap-2">
+          <button type="button" onclick="prevQuestion()" ${state.currentIndex <= 0 ? 'disabled' : ''} class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-sm font-bold">← Câu trước</button>
+          <button type="button" onclick="nextQuestion()" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-bold">${state.currentIndex >= total - 1 ? 'Kết thúc' : 'Câu sau →'}</button>
+        </div>
+      </div>`;
     }
 
     function retryMissed() {
@@ -1504,6 +1638,8 @@
             <div class="h-full bg-gradient-to-r from-sky-400 via-indigo-500 to-amber-400 transition-all duration-300" style="width:${pct}%"></div>
           </div>
 
+          ${renderQuestionNav()}
+
           <div class="glass-card rounded-3xl p-5 sm:p-8 shadow-2xl flex-1 flex flex-col justify-between animate-pop">
             <div>
               <div class="flex items-center justify-between mb-4">
@@ -1538,8 +1674,8 @@
                     : '<span class="text-slate-500">Chọn hoặc nhập câu trả lời của bạn</span>'}
                 </div>
                 <div class="flex items-center gap-2">
-                  ${q.type === 'tf' && !state.locked ? `<button onclick="submitTF()" class="px-6 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold shadow-lg transition">Kiểm tra</button>` : ''}
-                  ${q.type === 'short' && !state.locked ? `<button onclick="submitShort()" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow-lg transition">Kiểm tra</button>` : ''}
+                  ${q.type === 'tf' && (!state.locked || canFreeNav()) ? `<button onclick="submitTF()" class="px-6 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold shadow-lg transition">${state.locked ? 'Đổi đáp án' : 'Kiểm tra'}</button>` : ''}
+                  ${q.type === 'short' && (!state.locked || canFreeNav()) ? `<button onclick="submitShort()" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow-lg transition">${state.locked ? 'Đổi đáp án' : 'Kiểm tra'}</button>` : ''}
                   ${state.locked ? `<button onclick="nextQuestion()" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold shadow-lg transition">${state.currentIndex === total - 1 ? 'Xem kết quả' : 'Câu tiếp theo →'}</button>` : ''}
                 </div>
               </div>
@@ -1591,7 +1727,7 @@
     function renderShortBody(q, ans) {
       return `<div class="max-w-md space-y-2">
         <label class="block text-sm font-semibold text-slate-300">Nhập đáp án số (dùng dấu chấm hoặc phẩy đều được):</label>
-        <input id="short-input" type="text" inputmode="decimal" ${state.locked ? 'disabled' : ''} value="${ans ? esc(ans.userVal) : ''}" placeholder="Ví dụ: 3,5 hoặc 24"
+        <input id="short-input" type="text" inputmode="decimal" ${state.locked && !canFreeNav() ? 'disabled' : ''} value="${ans ? esc(ans.userVal) : ''}" placeholder="Ví dụ: 3,5 hoặc 24"
           class="w-full px-5 py-4 rounded-2xl bg-slate-900 border-2 ${state.locked && fb() ? (ans?.isCorrect ? 'border-emerald-400 text-emerald-300' : 'border-rose-400 text-rose-300') : 'border-slate-700 focus:border-indigo-400 text-white'} text-xl font-black outline-none" />
       </div>`;
     }
@@ -1828,6 +1964,7 @@
           </div>
           ${s.done === null && !viewing.loading ? '<p class="mt-3 text-xs text-slate-500">Vài chỉ số sẽ hiện sau khi người này đăng nhập lại.</p>' : ''}
         </section>
+        ${renderSkillPanel(p, viewing.id)}
         <section class="glass-card rounded-2xl p-5 space-y-3">
           <h3 class="font-black text-white">🎖 Huy hiệu</h3>
           ${badgeGrid(badgeList(num(s.done), num(s.best), s.allDays, s.rp))}
@@ -2260,7 +2397,97 @@
         <button onclick="copyCode()" class="btn-bun px-4 py-2 rounded-xl text-sm font-extrabold">Sao chép</button>
       </section>`;
     }
+    // ----- Chiêu thức PvP -----
+    async function applyIncomingHits() {
+      if (!currentUser || !db) return;
+      try {
+        const snap = await db.collection('hits').where('to', '==', currentUser).where('applied', '==', false).limit(20).get();
+        if (snap.empty) return;
+        let lost = 0;
+        const batch = db.batch();
+        snap.docs.forEach(doc => {
+          const h = doc.data();
+          const dmg = Math.min(Number(h.damage) || SKILL_DAMAGE, Math.max(0, stats.rp));
+          stats.rp = Math.max(0, (stats.rp || 0) - dmg);
+          lost += dmg;
+          batch.update(doc.ref, { applied: true, appliedAt: Date.now() });
+        });
+        await batch.commit();
+        saveStats();
+        if (lost > 0) showToast(`Bạn bị chiêu thức! Mất ${lost} RP.`, 'error');
+      } catch (e) { /* rules chưa mở thì bỏ qua */ }
+    }
+    async function castSkill(targetId, targetName, targetRp) {
+      SoundFX.click();
+      if (!currentUser) return;
+      if (targetId === currentUser) return showToast('Không thể đánh chính mình.', 'amber');
+      const ready = skillReady();
+      if (!ready.ok) return showToast(ready.reason, 'amber');
+      if ((Number(targetRp) || 0) < SKILL_TARGET_MIN_RP) return showToast(`Đối thủ dưới ${SKILL_TARGET_MIN_RP} RP, không đánh được.`, 'amber');
+      const s = skillState();
+      if (s.targets[targetId] === today()) return showToast('Hôm nay bạn đã đánh người này rồi.', 'amber');
+
+      const el = elementOf(profile);
+      const skill = SKILLS[el] || SKILLS.fire;
+      if (!confirm(`Dùng ${skill.emoji} ${skill.name}?\n- Tốn ${SKILL_COST_XP} XP\n- Trừ ${SKILL_DAMAGE} RP của ${targetName}\n- Còn ${SKILL_LIMIT - s.used} lượt hôm nay`)) return;
+
+      try {
+        await db.collection('hits').add({
+          from: currentUser,
+          fromName: profile.name,
+          element: el,
+          skill: skill.name,
+          to: targetId,
+          toName: targetName,
+          damage: SKILL_DAMAGE,
+          at: Date.now(),
+          day: today(),
+          applied: false
+        });
+        stats.xp = Math.max(0, (stats.xp || 0) - SKILL_COST_XP);
+        s.used += 1;
+        s.lastAt = Date.now();
+        s.targets[targetId] = today();
+        saveStats();
+        SoundFX.finish();
+        showToast(`${skill.emoji} ${skill.name} đã gửi tới ${targetName}! (-${SKILL_DAMAGE} RP khi họ online)`, 'success');
+        if (state.view === 'player') render();
+      } catch (e) {
+        showToast('Không gửi được chiêu. Kiểm tra mạng / Firestore Rules (collection hits).', 'error');
+      }
+    }
+    function renderSkillPanel(p, id) {
+      if (id === currentUser) {
+        const s = skillState();
+        const el = elementOf(profile);
+        const skill = SKILLS[el] || SKILLS.fire;
+        const ready = skillReady();
+        return `<section class="glass-card rounded-2xl p-5 space-y-2">
+          <h3 class="font-black text-white">${skill.emoji} Chiêu thức của bạn</h3>
+          <p class="text-sm text-slate-300"><b>${skill.name}</b> — ${skill.desc}</p>
+          <p class="text-xs text-slate-400">Lượt hôm nay: ${s.used}/${SKILL_LIMIT} • Tốn ${SKILL_COST_XP} XP • Trừ ${SKILL_DAMAGE} RP</p>
+          <p class="text-xs ${ready.ok ? 'text-emerald-400' : 'text-amber-300'}">${ready.ok ? 'Sẵn sàng dùng trên hồ sơ người khác.' : ready.reason}</p>
+        </section>`;
+      }
+      const el = elementOf(profile);
+      const skill = SKILLS[el] || SKILLS.fire;
+      const ready = skillReady();
+      const s = skillState();
+      const already = s.targets[id] === today();
+      return `<section class="glass-card rounded-2xl p-5 space-y-3">
+        <h3 class="font-black text-white">${skill.emoji} Tấn công bằng chiêu thức</h3>
+        <p class="text-sm text-slate-300">Dùng <b>${skill.name}</b> trừ ${SKILL_DAMAGE} RP của ${esc(p.name || 'đối thủ')}.</p>
+        <p class="text-xs text-slate-400">Giới hạn: ${SKILL_LIMIT}/ngày • Hồi 30 phút • 1 lần/người/ngày • Tốn ${SKILL_COST_XP} XP</p>
+        <button type="button" onclick="castSkill('${esc(id)}', '${esc(p.name || 'Đối thủ')}', ${Number(p.rp) || 0})"
+          class="w-full py-3 rounded-xl font-extrabold ${ready.ok && !already ? 'btn-bun' : 'bg-slate-700 text-slate-400'}"
+          ${!ready.ok || already ? 'disabled' : ''}>
+          ${already ? 'Đã đánh hôm nay' : (ready.ok ? `${skill.emoji} Thi triển ${skill.name}` : 'Chưa dùng được')}
+        </button>
+      </section>`;
+    }
+
     function renderMenu() {
+
       const btn = (click, text, extra = 'bg-slate-800 hover:bg-slate-700') => `<button onclick="${click}" class="py-3 px-3 rounded-xl text-sm font-extrabold text-white ${extra}">${text}</button>`;
       return `<section class="grid grid-cols-2 sm:grid-cols-3 gap-2">
         ${chestReady() ? btn('openChest()', '🎁 Mở rương quà!', 'btn-bun animate-pop') : ''}
