@@ -849,7 +849,7 @@
     async function onUser(user) {
       if (stopBoard) { stopBoard(); stopBoard = null; }
       currentUser = null; profile = null; board = null; stats = emptyStats();
-      leaveDuel(); stopExam(); if (stopWeek) stopWeek(); stopWeek = null; weekBoard = null; lbTab = 'all'; isAdmin = false; editing = null; viewing = null; players = null; playerQuery = ''; sendCard = true; eventPlayers = null; eventWinner = null;
+      leaveDuel(); stopExam(); if (stopWeek) stopWeek(); stopWeek = null; weekBoard = null; lbTab = 'all'; isAdmin = false; editing = null; viewing = null; players = null; playerQuery = ''; sendCard = true; onlineList = null; eventPlayers = null; eventWinner = null;
       state.view = 'home'; state.questions = [];
       if (!user) { authBusy = false; return render(); }
 
@@ -873,7 +873,7 @@
           () => showToast('Không tải được bảng xếp hạng.', 'error'));
         authBusy = false;
         render();
-        leaving = false; beat();
+        leaving = false; beat().then(loadOnline);
         showToast(`Chào mừng ${profile.name}!`, 'success');
       } catch (e) {
         authBusy = false;
@@ -939,7 +939,7 @@
 
     function setSubject(subj) { SoundFX.click(); state.subject = subj; render(); }
     function toggleSetting(k) { SoundFX.click(); settings[k] = !settings[k]; if (k === 'sound') SoundFX.enabled = settings.sound; render(); }
-    function resetProgress() { SoundFX.click(); if (!confirm('Xoá toàn bộ XP, rank và tiến độ của tài khoản này?')) return; stats = emptyStats(); saveStats(); showToast('Đã đặt lại tiến độ & XP!', 'info'); render(); }
+    function resetProgress() { SoundFX.click(); if (!confirm('Xoá toàn bộ XP, rank và tiến độ của tài khoản này?')) return; const ev = stats.event; stats = emptyStats(); if (ev && eventOver()) stats.event = ev; saveStats(); showToast('Đã đặt lại tiến độ & XP!', 'info'); render(); }
     function goHome() {
       SoundFX.click();
       if (state.view === 'quiz' && state.duel) return finishSession(); // thoát giữa trận: nộp điểm hiện có
@@ -1339,6 +1339,8 @@
             </div>
             <div class="mascot hidden sm:block w-40 h-40 shrink-0">${bunSVG(me)}</div>
           </header>
+
+          ${renderOnline()}
 
           ${renderEvent()}
 
@@ -1847,15 +1849,39 @@
     async function loadPlayers() {
       players = (await db.collection('players').orderBy('rp', 'desc').limit(300).get()).docs.map(d => ({ id: d.id, ...d.data() }));
     }
-    document.addEventListener('visibilitychange', () => beat());
+    document.addEventListener('visibilitychange', () => beat().then(() => { if (!document.hidden) loadOnline(); }));
     window.addEventListener('pagehide', () => beat(false));
     setInterval(() => { if (!document.hidden) beat(); }, BEAT_MS);
+    // ----- Danh sách đang online ở trang chủ -----
+    let onlineList = null;
+    function renderOnline() {
+      const others = (onlineList || []).filter(p => p.id !== currentUser && presence(p, p.id).online);
+      return `<section id="online" class="glass-card rounded-2xl p-4 space-y-2">
+        <h2 class="text-sm font-black text-emerald-400">🟢 Đang online${onlineList ? ` (${others.length} người khác)` : ''}</h2>
+        ${others.length ? `<div class="flex flex-wrap gap-2">${others.map(p => `
+          <button type="button" data-id="${esc(p.id)}" onclick="openPlayer(this.dataset.id)" class="flex items-center gap-2 px-2 py-1 rounded-xl bg-black/30 hover:bg-white/10">
+            <span class="w-8 h-8 shrink-0 rounded-lg" style="${frameStyle(p.frame)}">${bunSVG(p)}</span>
+            <span class="text-sm font-semibold">${esc(p.name)}${trophyTag(p.id)}</span></button>`).join('')}</div>`
+          : `<p class="text-xs text-slate-400">${onlineList ? 'Chưa có ai khác online.' : 'Đang tải…'}</p>`}
+      </section>`;
+    }
+    async function loadOnline() {
+      if (!currentUser) return;
+      try {
+        const snap = await db.collection('players').where('card.seen', '>', Date.now() - ONLINE_MS).limit(100).get();
+        onlineList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        const el = document.getElementById('online');
+        if (state.view === 'home' && el) el.outerHTML = renderOnline();
+      } catch (e) {} // thử lại ở nhịp sau
+    }
+
     // làm mới phần trạng thái đang hiển thị, không tải lại cả trang
     let ticks = 0;
     setInterval(async () => {
       if (!currentUser || document.hidden) return;
       ticks++;
       refreshBoard();
+      loadOnline();
       try {
         if (state.view === 'players') { if (ticks % 2 === 0) await loadPlayers(); paintPlayers(); }
         if (state.view === 'player' && viewing.id !== currentUser) {
@@ -1868,9 +1894,11 @@
 
     // ----- Sự kiện Quả Bóng Vàng -----
     // Muốn mở sự kiện mới: đổi id và thời điểm kết thúc
-    const EVENT = { id: 'qbv-2026-12-29', end: new Date('2026-12-29T06:00:00+07:00').getTime() };
+    const EVENT = { id: 'qbv-2026-12-29', end: new Date('2026-12-30T12:00:00+07:00').getTime(),
+      honorEnd: new Date('2027-03-15T23:59:59+07:00').getTime() }; // vinh danh đến giữa kì 2: đổi ngày tại đây
     let eventPlayers = null, eventWinner = null;
     const eventOver = () => Date.now() >= EVENT.end;
+    const honorOver = () => Date.now() >= EVENT.honorEnd;
 
     // Ghi lại điểm của mình; sau giờ kết thúc thì giữ nguyên để không đổi được kết quả
     function syncEvent() {
@@ -1884,7 +1912,7 @@
       const top = [...list].sort((a, b) => eventScore(b).rp - eventScore(a).rp || eventScore(b).xp - eventScore(a).xp || String(a.id).localeCompare(String(b.id)))[0];
       return top && eventScore(top).rp > 0 ? top : null;
     }
-    const isChampion = id => eventOver() && eventWinner?.id === id;
+    const isChampion = id => eventOver() && !honorOver() && eventWinner?.id === id;
     const trophyTag = id => isChampion(id) ? ' <span title="Quả Bóng Vàng" aria-label="Quả Bóng Vàng">🏆⚽</span>' : '';
 
     const GOLDEN_BALL = `<svg viewBox="0 0 120 140" class="w-full h-full" role="img" aria-label="Quả Bóng Vàng">
@@ -1900,6 +1928,7 @@
       return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(x => String(x).padStart(2, '0')).join(':');
     }
     function renderEvent() {
+      if (honorOver()) return '';
       const over = eventOver();
       const p = over ? eventWinner : board && topOfEvent(board);
       const person = p ? `
@@ -1912,7 +1941,7 @@
       return `<section id="event" class="glass-card rounded-3xl p-5 text-center space-y-3" style="border-color:#facc15;box-shadow:0 0 30px -8px #facc15">
         <div class="w-24 h-28 mx-auto mascot">${GOLDEN_BALL}</div>
         <h2 class="text-xl font-black text-amber-300">${over ? '👑 Vinh danh Quả Bóng Vàng' : '⚽ Sự kiện Quả Bóng Vàng'}</h2>
-        ${over ? '' : `<p class="text-sm text-slate-300">Ai đứng top 1 bảng xếp hạng lúc 6:00 sáng 29/12 sẽ nhận Quả Bóng Vàng.</p>
+        ${over ? '' : `<p class="text-sm text-slate-300">Ai đứng top 1 bảng xếp hạng lúc 12:00 trưa thứ Tư 30/12 sẽ nhận Quả Bóng Vàng.</p>
           <p id="event-clock" class="text-3xl font-black text-white tabular-nums">${countdown()}</p>
           <p class="text-xs text-slate-400">Chỉ tính bài làm xong trước giờ kết thúc.</p>`}
         ${person}
@@ -1924,7 +1953,7 @@
     }
     let loadingEvent = false;
     async function loadEventResult() {
-      if (!currentUser || eventPlayers || loadingEvent || !eventOver()) return;
+      if (!currentUser || eventPlayers || loadingEvent || !eventOver() || honorOver()) return;
       loadingEvent = true;
       try {
         eventPlayers = (await db.collection('players').orderBy('rp', 'desc').limit(300).get()).docs.map(d => ({ id: d.id, ...d.data() }));
