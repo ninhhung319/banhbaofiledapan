@@ -3,17 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Bánh Bao Dcap | Vật Lí 10 & Lịch Sử 10 Arena</title>
+  <title>Bánh Bao Dcap | Ôn Vật Lí 10 &amp; Lịch Sử 10</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <script>
     tailwind.config = {
       darkMode: 'class',
       theme: {
         extend: {
-          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          fontFamily: { sans: ['"Be Vietnam Pro"', 'sans-serif'] },
           animation: {
             'pop': 'pop 0.22s cubic-bezier(0.175, 0.885, 0.32, 1.275)',
             'shake': 'shake 0.35s ease-in-out',
@@ -30,19 +30,33 @@
   </script>
   <style>
     body {
-      font-family: 'Inter', sans-serif;
-      background-color: #070a12;
+      font-family: 'Be Vietnam Pro', sans-serif;
+      background-color: #0d0b1a;
       background-image:
-        radial-gradient(at 0% 0%, rgba(56, 189, 248, 0.14) 0px, transparent 50%),
-        radial-gradient(at 100% 0%, rgba(245, 158, 11, 0.12) 0px, transparent 50%),
-        radial-gradient(at 50% 100%, rgba(99, 102, 241, 0.1) 0px, transparent 50%);
+        radial-gradient(60rem 40rem at -10% -10%, rgba(251, 146, 60, 0.20), transparent 60%),
+        radial-gradient(50rem 36rem at 110% 0%, rgba(56, 189, 248, 0.17), transparent 60%),
+        radial-gradient(60rem 40rem at 50% 120%, rgba(168, 85, 247, 0.18), transparent 60%),
+        radial-gradient(rgba(255,255,255,0.05) 1px, transparent 1px);
+      background-size: auto, auto, auto, 22px 22px;
       background-attachment: fixed;
     }
     .glass-card {
-      background: rgba(17, 24, 39, 0.84);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: linear-gradient(160deg, rgba(38, 33, 66, 0.88), rgba(20, 18, 38, 0.90));
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255,255,255,0.05);
     }
+    .field {
+      width: 100%; padding: 0.8rem 1rem; border-radius: 0.9rem; outline: none; color: #fff;
+      background: rgba(9, 8, 20, 0.75); border: 1.5px solid rgba(255,255,255,0.12);
+    }
+    .field:focus { border-color: #fb923c; box-shadow: 0 0 0 3px rgba(251,146,60,0.22); }
+    .btn-bun { background: linear-gradient(90deg, #fbbf24, #fb923c); color: #2a1400; }
+    .btn-bun:hover { filter: brightness(1.08); }
+    button:focus-visible { outline: 2px solid #fbbf24; outline-offset: 2px; }
+    @keyframes float { 50% { transform: translateY(-7px); } }
+    .mascot { animation: float 3.2s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
     .option-btn { transition: all 0.18s ease; }
     .option-btn:hover:not(:disabled) {
       transform: translateY(-2px);
@@ -346,6 +360,40 @@
     // 4. STATE & ANTI-REPEAT QUEUE
     // =========================================================================
     const STORAGE_KEY = 'vl_ls_10_arena_v1';
+    const ACCOUNTS_KEY = 'bbd_accounts_v1';
+    const SESSION_KEY = 'bbd_session_v1';
+    const ELEMENTS = {
+      fire:    { icon: '🔥', label: 'Hệ Lửa', body: '#fdba74', line: '#dc2626' },
+      ice:     { icon: '❄️', label: 'Hệ Băng', body: '#cffafe', line: '#0891b2' },
+      thunder: { icon: '⚡', label: 'Hệ Sét', body: '#fde68a', line: '#7c3aed' },
+      water:   { icon: '💧', label: 'Hệ Nước', body: '#bfdbfe', line: '#1d4ed8' },
+      wind:    { icon: '🌪️', label: 'Hệ Gió', body: '#d1fae5', line: '#059669' },
+      earth:   { icon: '🪨', label: 'Hệ Đất', body: '#d6b48c', line: '#78350f' }
+    };
+    const SKINS = {
+      basic:  { label: 'Cơ bản', art: '' },
+      ninja:  { label: 'Ninja', art: '<path d="M16 46 Q60 34 104 46 L104 56 Q60 45 16 56Z" fill="#1e293b"/><path d="M102 48 L118 40 L112 52 L119 62 L102 55Z" fill="#1e293b"/><rect x="50" y="41" width="20" height="8" rx="2" fill="#cbd5e1"/>' },
+      wizard: { label: 'Pháp sư', art: '<path d="M62 -18 L88 36 L34 36Z" fill="#4c1d95"/><ellipse cx="61" cy="37" rx="42" ry="7" fill="#6d28d9"/><circle cx="60" cy="14" r="4" fill="#fde047"/><circle cx="72" cy="27" r="2.5" fill="#fde047"/>' },
+      king:   { label: 'Nhà vua', art: '<path d="M36 34 L32 2 L47 17 L60 -6 L73 17 L88 2 L84 34Z" fill="#facc15" stroke="#a16207" stroke-width="2.5" stroke-linejoin="round"/><circle cx="60" cy="23" r="5" fill="#e11d48"/>' },
+      cool:   { label: 'Kính ngầu', art: '<path d="M27 55 H93" stroke="#0f172a" stroke-width="4"/><rect x="30" y="54" width="26" height="17" rx="7" fill="#0f172a"/><rect x="64" y="54" width="26" height="17" rx="7" fill="#0f172a"/><path d="M36 58 l8 0 M70 58 l8 0" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>' },
+      gamer:  { label: 'Game thủ', art: '<path d="M18 62 C14 2 106 2 102 62" fill="none" stroke="#334155" stroke-width="7"/><rect x="7" y="52" width="17" height="28" rx="8" fill="#ec4899"/><rect x="96" y="52" width="17" height="28" rx="8" fill="#ec4899"/>' }
+    };
+    // Tài khoản cũ chưa chọn hệ hoặc skin sẽ dùng mặc định
+    const elementOf = c => Object.hasOwn(ELEMENTS, c?.element) ? c.element : 'fire';
+    const skinOf = c => Object.hasOwn(SKINS, c?.skin) ? c.skin : 'basic';
+    function bunSVG(c) {
+      const e = ELEMENTS[elementOf(c)];
+      return `<svg viewBox="0 -20 120 120" class="w-full h-full" role="img" aria-label="${e.label}, skin ${SKINS[skinOf(c)].label}">
+        <path d="M60 10 C66 20 108 34 108 66 C108 88 86 94 60 94 C34 94 12 88 12 66 C12 34 54 20 60 10Z" fill="${e.body}" stroke="${e.line}" stroke-width="3"/>
+        <path d="M60 13 Q55 28 42 36 M60 13 Q62 28 60 39 M60 13 Q66 28 79 36" fill="none" stroke="${e.line}" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="43" cy="62" r="5" fill="#1f1410"/><circle cx="77" cy="62" r="5" fill="#1f1410"/>
+        <path d="M52 73 Q60 82 68 73" fill="none" stroke="#1f1410" stroke-width="3" stroke-linecap="round"/>
+        ${SKINS[skinOf(c)].art}
+        <text x="100" y="96" font-size="22" text-anchor="middle">${e.icon}</text>
+      </svg>`;
+    }
+    let currentUser = readSession();
+    let authMode = 'login'; // 'login' | 'register'
     let stats = loadStats();
     let settings = { shuffle: true, antiRepeat: true, instantFeedback: true, sound: true };
     let state = {
@@ -365,22 +413,115 @@
       locked: false
     };
 
-    function loadStats() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const p = JSON.parse(raw);
-          return {
-            xp: Number(p.xp) || 0,
-            bestStreak: Number(p.bestStreak) || 0,
-            completedIds: Array.isArray(p.completedIds) ? p.completedIds : [],
-            weakIds: Array.isArray(p.weakIds) ? p.weakIds : []
-          };
-        }
-      } catch (e) {}
-      return { xp: 0, bestStreak: 0, completedIds: [], weakIds: [] };
+    function emptyStats() { return { xp: 0, bestStreak: 0, completedIds: [], weakIds: [] }; }
+    function loadAccounts() {
+      try { return JSON.parse(localStorage.getItem(ACCOUNTS_KEY)) || {}; } catch (e) { return {}; }
     }
-    function saveStats() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(stats)); } catch (e) {} }
+    function saveAccounts(a) {
+      try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(a)); return true; } catch (e) { return false; }
+    }
+    function readSession() {
+      try {
+        const u = localStorage.getItem(SESSION_KEY);
+        return u && Object.hasOwn(loadAccounts(), u) ? u : null;
+      } catch (e) { return null; }
+    }
+    function loadStats() {
+      const p = (currentUser && loadAccounts()[currentUser]?.stats) || {};
+      return {
+        xp: Number(p.xp) || 0,
+        bestStreak: Number(p.bestStreak) || 0,
+        completedIds: Array.isArray(p.completedIds) ? p.completedIds : [],
+        weakIds: Array.isArray(p.weakIds) ? p.weakIds : []
+      };
+    }
+    function saveStats() {
+      if (!currentUser) return;
+      const a = loadAccounts();
+      if (!a[currentUser]) return;
+      a[currentUser].stats = stats;
+      saveAccounts(a);
+    }
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+    }
+    async function hashPassword(pass, salt) {
+      const text = salt + ':' + pass;
+      if (window.crypto?.subtle) {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+      let h = 2166136261;
+      for (const ch of text) h = Math.imul(h ^ ch.codePointAt(0), 16777619);
+      return 'f' + (h >>> 0).toString(16);
+    }
+
+    function setAuthMode(m) { SoundFX.click(); authMode = m; render(); }
+    function authError(msg) {
+      const el = document.getElementById('auth-error');
+      if (el) el.textContent = msg;
+    }
+    async function submitAuth(e) {
+      e.preventDefault();
+      const f = e.target;
+      const username = f.username.value.trim().toLowerCase();
+      const password = f.password.value;
+      if (!/^[a-z0-9_.]{3,20}$/.test(username)) return authError('Tên đăng nhập gồm 3–20 ký tự: chữ không dấu, số, dấu _ hoặc .');
+      if (password.length < 6) return authError('Mật khẩu cần ít nhất 6 ký tự.');
+      const accounts = loadAccounts();
+
+      if (authMode === 'register') {
+        const name = f.displayName.value.trim();
+        if (Object.hasOwn(accounts, username)) return authError('Tên đăng nhập này đã có người dùng.');
+        if (name.length < 2) return authError('Tên nhân vật cần ít nhất 2 ký tự.');
+        if (password !== f.confirm.value) return authError('Hai lần nhập mật khẩu chưa khớp.');
+        const salt = Date.now().toString(36) + Math.random().toString(36).slice(2);
+        const passHash = await hashPassword(password, salt);
+        // Tài khoản đầu tiên được nhận lại tiến độ đã lưu từ bản web cũ
+        let oldStats = null;
+        if (!Object.keys(accounts).length) {
+          try { oldStats = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch (err) {}
+        }
+        accounts[username] = { name, element: f.element.value, skin: f.skin.value, salt, passHash, stats: oldStats || emptyStats() };
+        if (!saveAccounts(accounts)) return authError('Trình duyệt đang chặn lưu dữ liệu nên không tạo được tài khoản.');
+      } else {
+        const acc = Object.hasOwn(accounts, username) ? accounts[username] : null;
+        if (!acc || acc.passHash !== await hashPassword(password, acc.salt)) return authError('Sai tên đăng nhập hoặc mật khẩu.');
+      }
+
+      currentUser = username;
+      try { localStorage.setItem(SESSION_KEY, username); } catch (err) {}
+      stats = loadStats();
+      state.view = 'home';
+      SoundFX.correct();
+      render();
+      showToast(`Chào mừng ${loadAccounts()[username].name}!`, 'success');
+    }
+    function logout() {
+      SoundFX.click();
+      try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+      currentUser = null;
+      stats = emptyStats();
+      state.view = 'home';
+      state.questions = [];
+      authMode = 'login';
+      render();
+    }
+    function editCharacter() {
+      SoundFX.click();
+      state.view = 'profile';
+      render();
+    }
+    function saveCharacter(e) {
+      e.preventDefault();
+      const name = e.target.displayName.value.trim();
+      if (name.length < 2) return showToast('Tên nhân vật cần ít nhất 2 ký tự.', 'amber');
+      const a = loadAccounts();
+      Object.assign(a[currentUser], { name, element: e.target.element.value, skin: e.target.skin.value });
+      saveAccounts(a);
+      showToast('Đã lưu nhân vật!', 'success');
+      goHome();
+    }
 
     function shuffleArray(arr) {
       const a = [...arr];
@@ -418,10 +559,11 @@
 
     function setSubject(subj) { SoundFX.click(); state.subject = subj; render(); }
     function toggleSetting(k) { SoundFX.click(); settings[k] = !settings[k]; if (k === 'sound') SoundFX.enabled = settings.sound; render(); }
-    function resetProgress() { SoundFX.click(); stats = { xp: 0, bestStreak: 0, completedIds: [], weakIds: [] }; saveStats(); showToast('Đã đặt lại tiến độ & XP!', 'info'); render(); }
+    function resetProgress() { SoundFX.click(); if (!confirm('Xoá toàn bộ XP và tiến độ của tài khoản này?')) return; stats = emptyStats(); saveStats(); showToast('Đã đặt lại tiến độ & XP!', 'info'); render(); }
     function goHome() { SoundFX.click(); state.view = 'home'; render(); }
 
     function startMode(mode, custom = null, customTitle = null) {
+      if (!currentUser) return render();
       SoundFX.click();
       const sObj = DATA[state.subject];
       let pool = [];
@@ -537,7 +679,7 @@
       state.locked = true;
       mark(q.id, ok); bumpStreak(ok);
       if (ok) { addXP(15); SoundFX.correct(); showToast('Chính xác! +15 XP', 'success'); }
-      else { SoundFX.wrong(); showToast(`Chưa đúng! Đáp án: ${q.answer.replace('.', ',')}`, 'error'); }
+      else { SoundFX.wrong(); showToast(settings.instantFeedback ? `Chưa đúng! Đáp án: ${q.answer.replace('.', ',')}` : 'Đã ghi nhận câu trả lời', settings.instantFeedback ? 'error' : 'info'); }
       render();
     }
 
@@ -594,7 +736,9 @@
     // =========================================================================
     function render() {
       const app = document.getElementById('app');
-      if (state.view === 'home') app.innerHTML = renderHome();
+      if (!currentUser) app.innerHTML = renderAuth();
+      else if (state.view === 'profile') app.innerHTML = renderProfile();
+      else if (state.view === 'home') app.innerHTML = renderHome();
       else if (state.view === 'quiz') {
         app.innerHTML = renderQuiz();
         if (state.questions[state.currentIndex]?.type === 'short' && !state.locked) {
@@ -603,7 +747,109 @@
       } else app.innerHTML = renderResults();
     }
 
+    const MASCOT = `
+      <svg viewBox="0 0 120 100" class="mascot w-full h-full" aria-hidden="true">
+        <path d="M60 10 C66 20 108 34 108 66 C108 88 86 94 60 94 C34 94 12 88 12 66 C12 34 54 20 60 10Z" fill="#fff4dc" stroke="#e8b978" stroke-width="3"/>
+        <path d="M60 13 Q55 28 42 36 M60 13 Q62 28 60 39 M60 13 Q66 28 79 36" fill="none" stroke="#e8b978" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="43" cy="62" r="5" fill="#3b2416"/><circle cx="77" cy="62" r="5" fill="#3b2416"/>
+        <circle cx="33" cy="73" r="6" fill="#fda4af" opacity="0.7"/><circle cx="87" cy="73" r="6" fill="#fda4af" opacity="0.7"/>
+        <path d="M52 71 Q60 80 68 71" fill="none" stroke="#3b2416" stroke-width="3" stroke-linecap="round"/>
+      </svg>`;
+
+    function characterPicker(c) {
+      const card = 'flex flex-col items-center gap-1 p-2 rounded-xl border border-white/10 bg-black/20 text-xs font-bold text-slate-300 peer-checked:border-orange-400 peer-checked:bg-orange-500/15 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-amber-300';
+      const group = (name, title, items, selected, art) => `
+        <fieldset><legend class="text-sm font-semibold text-slate-300 mb-1.5">${title}</legend>
+          <div class="grid grid-cols-3 gap-2">${Object.entries(items).map(([k, v]) => `
+            <label class="cursor-pointer">
+              <input type="radio" name="${name}" value="${k}" class="peer sr-only" ${k === selected ? 'checked' : ''}>
+              <span class="${card}">${art(k, v)}${v.label}</span>
+            </label>`).join('')}
+          </div></fieldset>`;
+      return `<div class="space-y-3" onchange="updatePreview(this)">
+        <div data-preview class="w-32 h-32 mx-auto">${bunSVG(c)}</div>
+        ${group('element', 'Chọn hệ', ELEMENTS, elementOf(c), (k, v) => `<span class="text-2xl">${v.icon}</span>`)}
+        ${group('skin', 'Chọn skin', SKINS, skinOf(c), k => `<span class="block w-14 h-14">${bunSVG({ element: 'ice', skin: k })}</span>`)}
+      </div>`;
+    }
+    function updatePreview(box) {
+      const pick = n => box.querySelector(`input[name="${n}"]:checked`)?.value;
+      box.querySelector('[data-preview]').innerHTML = bunSVG({ element: pick('element'), skin: pick('skin') });
+    }
+
+    function textField(name, label, type, extra = '') {
+      return `<label class="block space-y-1.5"><span class="text-sm font-semibold text-slate-300">${label}</span>
+        <input name="${name}" type="${type}" class="field" required ${extra}></label>`;
+    }
+
+    function renderAuth() {
+      const reg = authMode === 'register';
+      const tab = (m, t) => `<button type="button" onclick="setAuthMode('${m}')" class="py-2.5 rounded-xl text-sm font-bold transition ${authMode === m ? 'btn-bun' : 'text-slate-400 hover:text-white'}">${t}</button>`;
+      return `
+        <div class="animate-fadeIn flex-1 flex items-center justify-center">
+          <div class="w-full max-w-md space-y-5">
+            <div class="text-center space-y-2">
+              <div class="w-28 h-24 mx-auto">${MASCOT}</div>
+              <h1 class="text-3xl sm:text-4xl font-black text-white">Bánh Bao <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 to-orange-400">Dcap</span></h1>
+              <p class="text-slate-400 text-sm">Đăng nhập để vào ôn Vật Lí 10 và Lịch Sử 10</p>
+            </div>
+            <div class="glass-card rounded-3xl p-5 sm:p-7 space-y-4">
+              <div class="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-black/30">${tab('login', 'Đăng nhập')}${tab('register', 'Tạo tài khoản')}</div>
+              <form onsubmit="submitAuth(event)" class="space-y-3.5" novalidate>
+                ${textField('username', 'Tên đăng nhập', 'text', 'maxlength="20" autocomplete="username" autocapitalize="none"')}
+                ${textField('password', 'Mật khẩu', 'password', `autocomplete="${reg ? 'new-password' : 'current-password'}"`)}
+                ${reg ? textField('confirm', 'Nhập lại mật khẩu', 'password', 'autocomplete="new-password"') : ''}
+                ${reg ? textField('displayName', 'Tên nhân vật', 'text', 'maxlength="20" placeholder="VD: Bánh Bao Thần Tốc"') : ''}
+                ${reg ? characterPicker({}) : ''}
+                <p id="auth-error" role="alert" class="text-sm font-semibold text-rose-400 min-h-[1.25rem]"></p>
+                <button type="submit" class="btn-bun w-full py-3.5 rounded-2xl font-extrabold shadow-lg transition">${reg ? 'Tạo tài khoản & vào học' : 'Vào học ngay'}</button>
+              </form>
+              <p class="text-xs text-slate-500 text-center">Tài khoản được lưu trên trình duyệt của máy này.</p>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderProfile() {
+      const me = loadAccounts()[currentUser];
+      return `
+        <div class="animate-fadeIn flex-1 flex items-center justify-center">
+          <form onsubmit="saveCharacter(event)" class="glass-card rounded-3xl p-6 w-full max-w-md space-y-4" novalidate>
+            <h2 class="text-xl font-black text-white">Chỉnh sửa nhân vật</h2>
+            ${textField('displayName', 'Tên nhân vật', 'text', `maxlength="20" value="${esc(me.name)}"`)}
+            ${characterPicker(me)}
+            <div class="flex gap-2 justify-end">
+              <button type="button" onclick="goHome()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">Đóng</button>
+              <button type="submit" class="btn-bun px-6 py-2.5 rounded-xl font-extrabold">Lưu</button>
+            </div>
+          </form>
+        </div>`;
+    }
+
+    function renderLeaderboard() {
+      const rows = [
+        ...Object.entries(loadAccounts()).map(([u, a]) => ({ name: a.name, element: a.element, skin: a.skin, xp: Number(a.stats?.xp) || 0, me: u === currentUser }))
+      ].sort((a, b) => b.xp - a.xp);
+      const myRank = rows.findIndex(r => r.me) + 1;
+      return `
+        <section class="glass-card rounded-2xl p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 class="text-lg font-black text-white">🏆 Bảng xếp hạng</h2>
+            <span class="text-xs font-bold text-amber-300">Hạng của bạn: #${myRank}/${rows.length}</span>
+          </div>
+          <ol class="space-y-1.5">${rows.map((r, i) => `
+            <li class="flex items-center gap-3 px-3 py-2 rounded-xl ${r.me ? 'bg-amber-400/20 border border-amber-300/50' : 'bg-black/20'}">
+              <span class="w-8 text-center font-black text-slate-300">${['🥇','🥈','🥉'][i] || '#' + (i + 1)}</span>
+              <span class="w-9 h-9 shrink-0">${bunSVG(r)}</span>
+              <span class="flex-1 truncate text-sm font-semibold">${esc(r.name)}</span>
+              <span class="text-sm font-black text-amber-300">${r.xp} XP</span>
+            </li>`).join('')}
+          </ol>
+        </section>`;
+    }
+
     function renderHome() {
+      const me = loadAccounts()[currentUser];
       const sObj = DATA[state.subject];
       const totalAll = ALL_QS.length;
       const doneAll = stats.completedIds.length;
@@ -619,24 +865,38 @@
 
       return `
         <div class="animate-fadeIn space-y-5">
-          <!-- Header -->
-          <header class="glass-card rounded-3xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div class="space-y-1.5">
-              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-xs font-bold">
-                <span>🥟</span> BÁNH BAO DCAP • ÔN TẬP CUỐI HỌC KÌ I
+          <!-- Account bar -->
+          <nav class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+              <button onclick="editCharacter()" aria-label="Chỉnh sửa nhân vật" class="w-14 h-14 p-1 rounded-2xl bg-orange-500/15 border border-orange-400/40">${bunSVG(me)}</button>
+              <div>
+                <div class="font-extrabold text-white leading-tight">${esc(me.name)}</div>
+                <div class="text-xs text-slate-400">@${esc(currentUser)} • ${ELEMENTS[elementOf(me)].label}</div>
               </div>
-              <h1 class="text-2xl sm:text-4xl font-black tracking-tight text-white">
-                Bánh Bao <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 via-indigo-400 to-amber-400">Dcap</span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="editCharacter()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">🎨 Nhân vật &amp; skin</button>
+              <button onclick="toggleSetting('sound')" aria-label="Bật hoặc tắt âm thanh" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">${settings.sound ? '🔊' : '🔇'}</button>
+              <button onclick="resetProgress()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-rose-600/30 text-slate-300 text-xs font-bold">Đặt lại</button>
+              <button onclick="logout()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">Đăng xuất</button>
+            </div>
+          </nav>
+
+          <!-- Header -->
+          <header class="glass-card rounded-3xl p-5 sm:p-7 flex items-center justify-between gap-4">
+            <div class="space-y-3">
+              <div class="text-orange-300 text-xs font-extrabold tracking-wide">ÔN TẬP CUỐI HỌC KÌ I</div>
+              <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-white">
+                Bánh Bao <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 to-orange-400">Dcap</span>
               </h1>
-              <p class="text-slate-400 text-sm">Đấu trường Vật Lí 10 &amp; Lịch Sử 10 • Tự động ưu tiên câu chưa làm để chống lặp.</p>
+              <p class="text-slate-400 text-sm">Đấu trường Vật Lí 10 &amp; Lịch Sử 10, ưu tiên câu bạn chưa làm.</p>
+              <div class="flex flex-wrap gap-2">
+                <span class="px-3 py-1.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-black">⚡ ${stats.xp} XP</span>
+                <span class="px-3 py-1.5 rounded-full bg-orange-500/15 border border-orange-400/30 text-orange-300 text-xs font-black">🔥 Chuỗi ${stats.bestStreak}</span>
+                <span class="px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-black">🎯 ${doneAll}/${totalAll} câu (${pctAll}%)</span>
+              </div>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="px-3 py-2 rounded-2xl bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-black">⚡ ${stats.xp} XP</span>
-              <span class="px-3 py-2 rounded-2xl bg-orange-500/15 border border-orange-400/30 text-orange-300 text-xs font-black">🔥 ${stats.bestStreak}</span>
-              <span class="px-3 py-2 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-black">🎯 ${doneAll}/${totalAll} (${pctAll}%)</span>
-              <button onclick="toggleSetting('sound')" class="px-3 py-2 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition">${settings.sound ? '🔊' : '🔇'}</button>
-              <button onclick="resetProgress()" class="px-3 py-2 rounded-2xl bg-slate-800 hover:bg-rose-600/30 text-slate-300 hover:text-rose-300 text-xs font-bold transition">Đặt lại</button>
-            </div>
+            <div class="mascot hidden sm:block w-40 h-40 shrink-0">${bunSVG(me)}</div>
           </header>
 
           <!-- Subject Switcher -->
@@ -704,6 +964,8 @@
               🏆 Đấu trường cả 2 môn (${totalAll} câu)
             </button>
           </div>
+
+          ${renderLeaderboard()}
         </div>
       `;
     }
@@ -819,14 +1081,14 @@
     function renderShortBody(q, ans) {
       return `<div class="max-w-md space-y-2">
         <label class="block text-sm font-semibold text-slate-300">Nhập đáp án số (dùng dấu chấm hoặc phẩy đều được):</label>
-        <input id="short-input" type="text" inputmode="decimal" ${state.locked ? 'disabled' : ''} value="${ans ? ans.userVal : ''}" placeholder="Ví dụ: 3,5 hoặc 24"
+        <input id="short-input" type="text" inputmode="decimal" ${state.locked ? 'disabled' : ''} value="${ans ? esc(ans.userVal) : ''}" placeholder="Ví dụ: 3,5 hoặc 24"
           class="w-full px-5 py-4 rounded-2xl bg-slate-900 border-2 ${state.locked && settings.instantFeedback ? (ans?.isCorrect ? 'border-emerald-400 text-emerald-300' : 'border-rose-400 text-rose-300') : 'border-slate-700 focus:border-indigo-400 text-white'} text-xl font-black outline-none" />
       </div>`;
     }
 
     function renderEssayBody(q) {
       return `<div class="space-y-4">
-        <textarea id="essay-draft" rows="4" placeholder="Gõ nháp câu trả lời tại đây (không bắt buộc)..." class="w-full p-4 rounded-2xl bg-slate-900/90 border border-slate-700 focus:border-amber-400 text-slate-100 text-sm sm:text-base outline-none resize-y">${state.essayDraftText}</textarea>
+        <textarea id="essay-draft" rows="4" placeholder="Gõ nháp câu trả lời tại đây (không bắt buộc)..." class="w-full p-4 rounded-2xl bg-slate-900/90 border border-slate-700 focus:border-amber-400 text-slate-100 text-sm sm:text-base outline-none resize-y">${esc(state.essayDraftText)}</textarea>
         ${!state.essayRevealed ? `<button onclick="revealEssay()" class="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold shadow-lg transition">💡 Xem gợi ý đáp án</button>` : `
           <div class="p-5 rounded-2xl bg-amber-500/10 border border-amber-400/40 space-y-2 animate-fadeIn">
             <div class="text-xs font-extrabold uppercase text-amber-400">Gợi ý trả lời chuẩn</div>
@@ -867,620 +1129,6 @@
     }
 
     render();
-  </script>
-</body>
-</html>
-<!DOCTYPE html>
-<html lang="vi">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Bánh Bao File Đáp Án - Đăng nhập, Nhân vật & BXH</title>
-  <style>
-    :root {
-      --bg: #f8fafc;
-      --card: #ffffff;
-      --accent: #ea580c;
-      --accent-hover: #c2410c;
-      --border: #e2e8f0;
-      --text: #0f172a;
-      --muted: #64748b;
-      --gold-bg: #fffbeb;
-      --gold-border: #f59e0b;
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
-      margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-    }
-
-    .social-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
-      justify-content: space-between;
-      padding: 12px 18px;
-      background: #fff7ed;
-      border-bottom: 2px solid #fdba74;
-    }
-
-    .social-left,
-    .social-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
-
-    button {
-      cursor: pointer;
-      padding: 7px 13px;
-      border-radius: 8px;
-      border: 1px solid #cbd5e1;
-      background: #ffffff;
-      color: var(--text);
-      font-weight: 500;
-      transition: background 0.15s ease, transform 0.05s ease;
-    }
-
-    button:hover {
-      background: #f1f5f9;
-    }
-
-    button:active {
-      transform: scale(0.99);
-    }
-
-    button.primary {
-      background: var(--accent);
-      color: #ffffff;
-      border-color: var(--accent);
-    }
-
-    button.primary:hover {
-      background: var(--accent-hover);
-    }
-
-    .container {
-      max-width: 820px;
-      margin: 20px auto;
-      padding: 0 14px;
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 18px;
-    }
-
-    @media (min-width: 760px) {
-      .container.two-col {
-        grid-template-columns: 1.15fr 0.85fr;
-        align-items: start;
-      }
-    }
-
-    .panel {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 18px;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-    }
-
-    .panel h2,
-    .panel h3 {
-      margin-top: 0;
-    }
-
-    .muted {
-      color: var(--muted);
-      font-size: 0.92rem;
-    }
-
-    .option-btn {
-      display: block;
-      width: 100%;
-      text-align: left;
-      margin-bottom: 8px;
-      padding: 10px 12px;
-    }
-
-    .feedback {
-      margin-top: 10px;
-      padding: 10px 12px;
-      border-radius: 8px;
-      font-weight: 500;
-      display: none;
-    }
-
-    .feedback.ok {
-      display: block;
-      background: #dcfce7;
-      color: #166534;
-    }
-
-    .feedback.err {
-      display: block;
-      background: #fee2e2;
-      color: #991b1b;
-    }
-
-    .leaderboard-panel {
-      background: var(--gold-bg);
-      border: 1px solid var(--gold-border);
-      border-radius: 12px;
-      padding: 18px;
-    }
-
-    .rank-summary {
-      background: #fef3c7;
-      border: 1px solid #fcd34d;
-      padding: 8px 12px;
-      border-radius: 8px;
-      margin-bottom: 12px;
-      font-size: 0.94rem;
-    }
-
-    .leaderboard-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-    }
-
-    .leaderboard-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      padding: 9px 11px;
-      border-bottom: 1px dashed #fcd34d;
-    }
-
-    .leaderboard-item:last-child {
-      border-bottom: none;
-    }
-
-    .leaderboard-item.is-me {
-      background: #fde047;
-      font-weight: 700;
-      border-radius: 8px;
-    }
-
-    .modal {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.55);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 1000;
-    }
-
-    .modal.open {
-      display: flex;
-    }
-
-    .modal-content {
-      background: #ffffff;
-      padding: 20px;
-      border-radius: 14px;
-      width: 100%;
-      max-width: 380px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
-    }
-
-    input[type="text"],
-    select {
-      width: 100%;
-      padding: 9px 11px;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      font-size: 0.96rem;
-    }
-
-    .char-preview {
-      background: #fff7ed;
-      border: 1px solid #fed7aa;
-      border-radius: 10px;
-      padding: 12px;
-      text-align: center;
-      font-weight: 600;
-    }
-
-    .modal-actions {
-      display: flex;
-      gap: 8px;
-      justify-content: flex-end;
-      margin-top: 6px;
-    }
-  </style>
-</head>
-<body>
-  <header class="social-bar">
-    <div class="social-left">
-      <strong id="auth-status">Chưa đăng nhập</strong>
-    </div>
-    <div class="social-actions">
-      <button id="btn-login" class="primary">Đăng nhập</button>
-      <button id="btn-open-char" style="display: none;">Tạo / Sửa nhân vật</button>
-      <button id="btn-toggle-lb">Ẩn / Hiện BXH</button>
-      <button id="btn-logout" style="display: none;">Đăng xuất</button>
-    </div>
-  </header>
-
-  <main id="main-container" class="container two-col">
-    <section class="panel">
-      <h2>🥟 Khu vực Trả lời & Tính điểm</h2>
-      <p class="muted">
-        Chọn đáp án đúng để cộng điểm vào hồ sơ nhân vật và cạnh tranh trên bảng xếp hạng.
-      </p>
-
-      <div id="question-box">
-        <p><strong id="q-title">Câu 1:</strong> <span id="q-text">Đang tải...</span></p>
-        <div id="q-options"></div>
-        <div id="q-feedback" class="feedback"></div>
-      </div>
-
-      <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 16px 0;" />
-
-      <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-        <button id="btn-next-q" class="primary">Câu hỏi tiếp theo</button>
-        <button id="btn-bonus-15">+15 điểm thưởng</button>
-        <button id="btn-reset-all">Reset dữ liệu mẫu</button>
-      </div>
-    </section>
-
-    <aside id="leaderboard-panel" class="leaderboard-panel">
-      <h3>🏆 Bảng Xếp Hạng Cạnh Tranh</h3>
-      <div id="my-rank-summary" class="rank-summary"></div>
-      <ol id="leaderboard-list" class="leaderboard-list"></ol>
-    </aside>
-  </main>
-
-  <div id="char-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="char-modal-title">
-    <div class="modal-content">
-      <h3 id="char-modal-title">Tạo / Chỉnh sửa nhân vật</h3>
-
-      <div id="char-preview" class="char-preview">🥟 Bánh Bao Hấp — Tân Thủ</div>
-
-      <div>
-        <label for="char-name"><strong>Tên nhân vật:</strong></label>
-        <input type="text" id="char-name" maxlength="20" placeholder="VD: Bánh Bao Thần Tốc" />
-      </div>
-
-      <div>
-        <label for="char-avatar"><strong>Hệ nhân vật:</strong></label>
-        <select id="char-avatar">
-          <option value="bao_steam">🥟 Bánh Bao Hấp</option>
-          <option value="bao_fried">🍤 Bánh Bao Chiên</option>
-          <option value="bao_ninja">🥷 Bánh Bao Ninja</option>
-          <option value="bao_mage">🧙 Bánh Bao Pháp Sư</option>
-        </select>
-      </div>
-
-      <div class="modal-actions">
-        <button id="btn-close-char">Đóng</button>
-        <button id="btn-save-char" class="primary">Lưu nhân vật</button>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    const PLAYERS_STORAGE_KEY = "banhbao_players_v2";
-    const SESSION_STORAGE_KEY = "banhbao_session_uid_v2";
-
-    const AVATAR_LABELS = {
-      bao_steam: "🥟 Bánh Bao Hấp",
-      bao_fried: "🍤 Bánh Bao Chiên",
-      bao_ninja: "🥷 Bánh Bao Ninja",
-      bao_mage: "🧙 Bánh Bao Pháp Sư"
-    };
-
-    const SEED_PLAYERS = [
-      { uid: "rival_1", characterName: "Bánh Bao Chí Tôn", avatar: "bao_mage", score: 140 },
-      { uid: "rival_2", characterName: "Ninja Nhân Thịt", avatar: "bao_ninja", score: 95 },
-      { uid: "rival_3", characterName: "Bao Chiên Giòn Rụm", avatar: "bao_fried", score: 60 },
-      { uid: "rival_4", characterName: "Cục Bột Dễ Thương", avatar: "bao_steam", score: 30 }
-    ];
-
-    const QUESTIONS = [
-      {
-        text: "Định dạng nào thường dùng để lưu dữ liệu cấu trúc dạng cặp khóa-giá trị trong web?",
-        options: ["JSON", "MP4", "PNG", "WAV"],
-        correctIndex: 0,
-        points: 20
-      },
-      {
-        text: "Thành phần nào trên trình duyệt lưu dữ liệu bền vững ngay cả khi đóng tab?",
-        options: ["sessionStorage", "localStorage", "Clipboard", "History API"],
-        correctIndex: 1,
-        points: 20
-      },
-      {
-        text: "Thuộc tính CSS nào giúp chia bố cục dạng lưới theo hàng và cột?",
-        options: ["z-index", "grid-template-columns", "text-decoration", "white-space"],
-        correctIndex: 1,
-        points: 25
-      }
-    ];
-
-    let currentQuestionIdx = 0;
-    let answeredCurrent = false;
-
-    const authStatusEl = document.getElementById("auth-status");
-    const btnLogin = document.getElementById("btn-login");
-    const btnLogout = document.getElementById("btn-logout");
-    const btnOpenChar = document.getElementById("btn-open-char");
-    const btnToggleLb = document.getElementById("btn-toggle-lb");
-    const charModal = document.getElementById("char-modal");
-    const charNameInput = document.getElementById("char-name");
-    const charAvatarSelect = document.getElementById("char-avatar");
-    const charPreviewEl = document.getElementById("char-preview");
-    const btnCloseChar = document.getElementById("btn-close-char");
-    const btnSaveChar = document.getElementById("btn-save-char");
-    const lbPanel = document.getElementById("leaderboard-panel");
-    const lbListEl = document.getElementById("leaderboard-list");
-    const myRankSummaryEl = document.getElementById("my-rank-summary");
-    const mainContainer = document.getElementById("main-container");
-
-    const qTitleEl = document.getElementById("q-title");
-    const qTextEl = document.getElementById("q-text");
-    const qOptionsEl = document.getElementById("q-options");
-    const qFeedbackEl = document.getElementById("q-feedback");
-    const btnNextQ = document.getElementById("btn-next-q");
-    const btnBonus15 = document.getElementById("btn-bonus-15");
-    const btnResetAll = document.getElementById("btn-reset-all");
-
-    function loadPlayers() {
-      const raw = localStorage.getItem(PLAYERS_STORAGE_KEY);
-      if (!raw) {
-        localStorage.setItem(PLAYERS_STORAGE_KEY, JSON.stringify(SEED_PLAYERS));
-        return [...SEED_PLAYERS];
-      }
-      try {
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [...SEED_PLAYERS];
-      } catch {
-        return [...SEED_PLAYERS];
-      }
-    }
-
-    function savePlayers(list) {
-      localStorage.setItem(PLAYERS_STORAGE_KEY, JSON.stringify(list));
-    }
-
-    function getCurrentUid() {
-      return localStorage.getItem(SESSION_STORAGE_KEY);
-    }
-
-    function setCurrentUid(uid) {
-      if (uid) {
-        localStorage.setItem(SESSION_STORAGE_KEY, uid);
-      } else {
-        localStorage.removeItem(SESSION_STORAGE_KEY);
-      }
-    }
-
-    function updateCharPreview() {
-      const avatarText = AVATAR_LABELS[charAvatarSelect.value] || "🥟 Bánh Bao Hấp";
-      const nameText = charNameInput.value.trim() || "Tên nhân vật";
-      charPreviewEl.textContent = `${avatarText} — ${nameText}`;
-    }
-
-    function openCharacterModal() {
-      const uid = getCurrentUid();
-      if (!uid) {
-        alert("Vui lòng đăng nhập trước khi tạo nhân vật.");
-        return;
-      }
-      const me = loadPlayers().find((p) => p.uid === uid);
-      charNameInput.value = me?.characterName || "";
-      charAvatarSelect.value = me?.avatar || "bao_steam";
-      updateCharPreview();
-      charModal.classList.add("open");
-      charNameInput.focus();
-    }
-
-    function closeCharacterModal() {
-      charModal.classList.remove("open");
-    }
-
-    function addPlayerScore(points) {
-      const uid = getCurrentUid();
-      if (!uid) {
-        alert("Bạn cần đăng nhập để lưu điểm lên bảng xếp hạng.");
-        return false;
-      }
-      const players = loadPlayers();
-      let me = players.find((p) => p.uid === uid);
-      if (!me) {
-        me = {
-          uid,
-          characterName: "Người Chơi Bánh Bao",
-          avatar: "bao_steam",
-          score: 0
-        };
-        players.push(me);
-      }
-      me.score = Math.max(0, (Number(me.score) || 0) + Number(points || 0));
-      savePlayers(players);
-      renderAll();
-      return true;
-    }
-
-    function renderQuestion() {
-      const q = QUESTIONS[currentQuestionIdx];
-      answeredCurrent = false;
-      qTitleEl.textContent = `Câu ${currentQuestionIdx + 1}/${QUESTIONS.length}:`;
-      qTextEl.textContent = q.text;
-      qFeedbackEl.className = "feedback";
-      qFeedbackEl.textContent = "";
-      qOptionsEl.innerHTML = "";
-
-      q.options.forEach((optText, idx) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "option-btn";
-        btn.textContent = `${String.fromCharCode(65 + idx)}. ${optText}`;
-        btn.addEventListener("click", () => handleSelectOption(idx));
-        qOptionsEl.appendChild(btn);
-      });
-    }
-
-    function handleSelectOption(selectedIdx) {
-      if (answeredCurrent) return;
-      const q = QUESTIONS[currentQuestionIdx];
-      answeredCurrent = true;
-
-      if (selectedIdx === q.correctIndex) {
-        const saved = addPlayerScore(q.points);
-        qFeedbackEl.className = "feedback ok";
-        qFeedbackEl.textContent = saved
-          ? `Chính xác! Bạn nhận được +${q.points} điểm.`
-          : `Chính xác! (Đăng nhập để cộng +${q.points} điểm vào BXH.)`;
-      } else {
-        const correctLetter = String.fromCharCode(65 + q.correctIndex);
-        qFeedbackEl.className = "feedback err";
-        qFeedbackEl.textContent = `Chưa đúng. Đáp án đúng là ${correctLetter}: ${q.options[q.correctIndex]}.`;
-      }
-    }
-
-    function renderAll() {
-      const uid = getCurrentUid();
-      const sorted = loadPlayers().sort((a, b) => (b.score || 0) - (a.score || 0));
-      const me = sorted.find((p) => p.uid === uid) || null;
-
-      if (!uid) {
-        authStatusEl.textContent = "Trạng thái: Chưa đăng nhập";
-        btnLogin.style.display = "inline-block";
-        btnLogout.style.display = "none";
-        btnOpenChar.style.display = "none";
-      } else {
-        const info = me
-          ? `${AVATAR_LABELS[me.avatar] || ""} ${me.characterName} • ${me.score || 0} điểm`
-          : "Tài khoản mới • Chưa tạo nhân vật";
-        authStatusEl.textContent = `Xin chào: ${info}`;
-        btnLogin.style.display = "none";
-        btnLogout.style.display = "inline-block";
-        btnOpenChar.style.display = "inline-block";
-      }
-
-      lbListEl.innerHTML = "";
-      let myRank = null;
-
-      sorted.forEach((player, index) => {
-        const rank = index + 1;
-        const isMe = Boolean(uid && player.uid === uid);
-        if (isMe) myRank = rank;
-
-        const badge = rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : `#${rank}`;
-        const li = document.createElement("li");
-        li.className = `leaderboard-item ${isMe ? "is-me" : ""}`;
-
-        const leftSpan = document.createElement("span");
-        leftSpan.textContent = `${badge} ${AVATAR_LABELS[player.avatar] || ""} ${player.characterName || "Ẩn danh"}`;
-
-        const rightSpan = document.createElement("span");
-        rightSpan.textContent = `${player.score || 0} điểm`;
-
-        li.appendChild(leftSpan);
-        li.appendChild(rightSpan);
-        lbListEl.appendChild(li);
-      });
-
-      if (uid && me) {
-        myRankSummaryEl.textContent = `Hạng của bạn: #${myRank}/${sorted.length} — Tổng điểm: ${me.score || 0}`;
-      } else if (uid && !me) {
-        myRankSummaryEl.textContent = "Bạn đã đăng nhập. Hãy tạo nhân vật và trả lời câu hỏi để ghi điểm!";
-      } else {
-        myRankSummaryEl.textContent = "Bấm 'Đăng nhập' ở thanh trên để tạo nhân vật và đua top bảng xếp hạng.";
-      }
-    }
-
-    btnLogin.addEventListener("click", () => {
-      const demoUid = "player_demo_01";
-      setCurrentUid(demoUid);
-      const exists = loadPlayers().some((p) => p.uid === demoUid);
-      renderAll();
-      if (!exists) {
-        openCharacterModal();
-      }
-    });
-
-    btnLogout.addEventListener("click", () => {
-      setCurrentUid(null);
-      renderAll();
-    });
-
-    btnOpenChar.addEventListener("click", openCharacterModal);
-    btnCloseChar.addEventListener("click", closeCharacterModal);
-
-    charModal.addEventListener("click", (e) => {
-      if (e.target === charModal) closeCharacterModal();
-    });
-
-    charNameInput.addEventListener("input", updateCharPreview);
-    charAvatarSelect.addEventListener("change", updateCharPreview);
-
-    btnSaveChar.addEventListener("click", () => {
-      const uid = getCurrentUid();
-      if (!uid) return;
-      const name = charNameInput.value.trim();
-      const avatar = charAvatarSelect.value;
-
-      if (name.length < 2) {
-        alert("Tên nhân vật cần ít nhất 2 ký tự.");
-        charNameInput.focus();
-        return;
-      }
-
-      const players = loadPlayers();
-      const idx = players.findIndex((p) => p.uid === uid);
-      if (idx >= 0) {
-        players[idx] = { ...players[idx], characterName: name, avatar };
-      } else {
-        players.push({ uid, characterName: name, avatar, score: 0 });
-      }
-      savePlayers(players);
-      closeCharacterModal();
-      renderAll();
-    });
-
-    btnToggleLb.addEventListener("click", () => {
-      const hidden = lbPanel.style.display === "none";
-      lbPanel.style.display = hidden ? "block" : "none";
-      mainContainer.classList.toggle("two-col", hidden);
-    });
-
-    btnNextQ.addEventListener("click", () => {
-      currentQuestionIdx = (currentQuestionIdx + 1) % QUESTIONS.length;
-      renderQuestion();
-    });
-
-    btnBonus15.addEventListener("click", () => {
-      addPlayerScore(15);
-    });
-
-    btnResetAll.addEventListener("click", () => {
-      localStorage.removeItem(PLAYERS_STORAGE_KEY);
-      localStorage.removeItem(SESSION_STORAGE_KEY);
-      currentQuestionIdx = 0;
-      renderQuestion();
-      renderAll();
-    });
-
-    renderQuestion();
-    renderAll();
   </script>
 </body>
 </html>
