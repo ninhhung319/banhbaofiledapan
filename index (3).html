@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bánh Bao Dcap | Ôn Vật Lí 10 &amp; Lịch Sử 10</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-compat.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['"Be Vietnam Pro"', 'sans-serif'] },
+          animation: {
+            'pop': 'pop 0.22s cubic-bezier(0.175, 0.885, 0.32, 1.275)',
+            'shake': 'shake 0.35s ease-in-out',
+            'fadeIn': 'fadeIn 0.28s ease-out',
+          },
+          keyframes: {
+            pop: { '0%': { transform: 'scale(0.96)', opacity: '0.6' }, '100%': { transform: 'scale(1)', opacity: '1' } },
+            shake: { '0%, 100%': { transform: 'translateX(0)' }, '25%': { transform: 'translateX(-6px)' }, '75%': { transform: 'translateX(6px)' } },
+            fadeIn: { '0%': { opacity: '0', transform: 'translateY(6px)' }, '100%': { opacity: '1', transform: 'translateY(0)' } }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Be Vietnam Pro', sans-serif;
+      background-color: #0d0b1a;
+      background-image:
+        radial-gradient(60rem 40rem at -10% -10%, rgba(251, 146, 60, 0.20), transparent 60%),
+        radial-gradient(50rem 36rem at 110% 0%, rgba(56, 189, 248, 0.17), transparent 60%),
+        radial-gradient(60rem 40rem at 50% 120%, rgba(168, 85, 247, 0.18), transparent 60%),
+        radial-gradient(rgba(255,255,255,0.05) 1px, transparent 1px);
+      background-size: auto, auto, auto, 22px 22px;
+      background-attachment: fixed;
+    }
+    .glass-card {
+      background: linear-gradient(160deg, rgba(38, 33, 66, 0.88), rgba(20, 18, 38, 0.90));
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255,255,255,0.05);
+    }
+    .field {
+      width: 100%; padding: 0.8rem 1rem; border-radius: 0.9rem; outline: none; color: #fff;
+      background: rgba(9, 8, 20, 0.75); border: 1.5px solid rgba(255,255,255,0.12);
+    }
+    .field:focus { border-color: #fb923c; box-shadow: 0 0 0 3px rgba(251,146,60,0.22); }
+    .btn-bun { background: linear-gradient(90deg, #fbbf24, #fb923c); color: #2a1400; }
+    .btn-bun:hover { filter: brightness(1.08); }
+    button:focus-visible { outline: 2px solid #fbbf24; outline-offset: 2px; }
+    @keyframes float { 50% { transform: translateY(-7px); } }
+    .mascot { animation: float 3.2s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+    .option-btn { transition: all 0.18s ease; }
+    .option-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      border-color: rgba(99, 102, 241, 0.65);
+      background-color: rgba(99, 102, 241, 0.12);
+    }
+    .option-btn:active:not(:disabled) { transform: translateY(0); }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #0b0f19; }
+    ::-webkit-scrollbar-thumb { background: #374151; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #4b5563; }
+  </style>
+</head>
+<body class="text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500/40 selection:text-white">
+  <div id="app" class="flex-1 flex flex-col w-full max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-7"></div>
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 0. CẤU HÌNH FIREBASE: dán cấu hình dự án của bạn vào đây
+    //    (Firebase Console > Project settings > Your apps > Web app)
+    // =========================================================================
+    const FIREBASE_CONFIG = {
+      apiKey: 'AIzaSyCQQlugCDjmfk0ts1qJ5lhaxRLEhVR7bl0',
+      authDomain: 'banhbao-9c2e0.firebaseapp.com',
+      projectId: 'banhbao-9c2e0',
+      appId: '1:836634803879:web:b87690c601804b9d6c2582'
+    };
+  </script>
+  <script>
+    // =========================================================================
+    // 1. WEB AUDIO API SOUND EFFECTS
+    // =========================================================================
+    const SoundFX = {
+      ctx: null, enabled: true,
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      },
+      playTone(freq, type = 'sine', duration = 0.15, vol = 0.12, delay = 0) {
+        if (!this.enabled) return;
+        try {
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0, now);
+          gain.gain.linearRampToValueAtTime(vol, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain); gain.connect(this.ctx.destination);
+          osc.start(now); osc.stop(now + duration);
+        } catch (e) {}
+      },
+      correct() { this.playTone(523.25,'triangle',0.14,0.14,0); this.playTone(659.25,'triangle',0.14,0.14,0.07); this.playTone(783.99,'triangle',0.24,0.14,0.14); },
+      wrong() { this.playTone(220,'sawtooth',0.18,0.09,0); this.playTone(174.61,'sawtooth',0.26,0.09,0.1); },
+      click() { this.playTone(440,'sine',0.05,0.06,0); },
+      finish() { this.playTone(523.25,'triangle',0.15,0.14,0); this.playTone(659.25,'triangle',0.15,0.14,0.1); this.playTone(783.99,'triangle',0.15,0.14,0.2); this.playTone(1046.5,'triangle',0.35,0.15,0.3); }
+    };
+
+    // =========================================================================
+    // 2. INLINE SVG DIAGRAMS FOR PHYSICS
+    // =========================================================================
+    function getPhysicsGraphSVG() {
+      return `
+      <div class="w-full max-w-md mx-auto rounded-2xl bg-slate-900/90 border border-slate-700/80 p-3 my-4">
+        <svg viewBox="0 0 320 220" class="w-full h-auto block" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#94a3b8"/>
+            </marker>
+          </defs>
+          <!-- Grid -->
+          <line x1="50" y1="180" x2="280" y2="180" stroke="#334155" stroke-width="1"/>
+          <line x1="50" y1="110" x2="280" y2="110" stroke="#334155" stroke-width="1" stroke-dasharray="4 4"/>
+          <line x1="50" y1="40" x2="280" y2="40" stroke="#334155" stroke-width="1" stroke-dasharray="4 4"/>
+          <line x1="150" y1="40" x2="150" y2="180" stroke="#334155" stroke-width="1" stroke-dasharray="4 4"/>
+          <line x1="250" y1="40" x2="250" y2="180" stroke="#334155" stroke-width="1" stroke-dasharray="4 4"/>
+          <!-- Axes -->
+          <line x1="50" y1="180" x2="295" y2="180" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+          <line x1="50" y1="180" x2="50" y2="20" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+          <!-- Graph line -->
+          <line x1="50" y1="180" x2="250" y2="40" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round"/>
+          <circle cx="150" cy="110" r="4.5" fill="#fbbf24"/>
+          <circle cx="250" cy="40" r="4.5" fill="#fbbf24"/>
+          <!-- Labels -->
+          <text x="38" y="185" fill="#cbd5e1" font-size="12" font-weight="700">0</text>
+          <text x="24" y="114" fill="#cbd5e1" font-size="12" font-weight="700">45</text>
+          <text x="24" y="44" fill="#cbd5e1" font-size="12" font-weight="700">90</text>
+          <text x="145" y="198" fill="#cbd5e1" font-size="12" font-weight="700">1</text>
+          <text x="245" y="198" fill="#cbd5e1" font-size="12" font-weight="700">2</text>
+          <text x="292" y="198" fill="#94a3b8" font-size="12" font-weight="700">t (h)</text>
+          <text x="58" y="24" fill="#94a3b8" font-size="12" font-weight="700">d (km)</text>
+        </svg>
+        <p class="text-center text-xs text-slate-400 mt-1 italic">Đồ thị độ dịch chuyển – thời gian (d – t) của ô tô</p>
+      </div>`;
+    }
+
+    function getHangingBallSVG() {
+      return `
+      <div class="w-48 mx-auto rounded-2xl bg-slate-900/90 border border-slate-700/80 p-3 my-4">
+        <svg viewBox="0 0 160 190" class="w-full h-auto block" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrRed" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#f43f5e"/>
+            </marker>
+            <marker id="arrGreen" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/>
+            </marker>
+          </defs>
+          <!-- Ceiling -->
+          <line x1="20" y1="20" x2="140" y2="20" stroke="#94a3b8" stroke-width="4"/>
+          ${Array.from({length:12}).map((_,i)=>`<line x1="${25+i*10}" y1="20" x2="${32+i*10}" y2="10" stroke="#64748b" stroke-width="1.5"/>`).join('')}
+          <!-- String -->
+          <line x1="80" y1="20" x2="80" y2="95" stroke="#e2e8f0" stroke-width="2.5"/>
+          <!-- Ball -->
+          <circle cx="80" cy="115" r="22" fill="#38bdf8" fill-opacity="0.25" stroke="#38bdf8" stroke-width="2.5"/>
+          <circle cx="80" cy="115" r="3" fill="#fff"/>
+          <!-- Tension T -->
+          <line x1="80" y1="93" x2="80" y2="48" stroke="#10b981" stroke-width="3" marker-end="url(#arrGreen)"/>
+          <text x="90" y="65" fill="#10b981" font-size="14" font-weight="800">T</text>
+          <!-- Weight P -->
+          <line x1="80" y1="118" x2="80" y2="172" stroke="#f43f5e" stroke-width="3" marker-end="url(#arrRed)"/>
+          <text x="90" y="160" fill="#f43f5e" font-size="14" font-weight="800">P</text>
+        </svg>
+      </div>`;
+    }
+
+    // =========================================================================
+    // 3. QUESTION BANK: VẬT LÍ 10 & LỊCH SỬ 10
+    // =========================================================================
+    const DATA = {
+      physics: {
+        name: 'Vật Lí 10',
+        badge: 'VẬT LÍ 10',
+        color: 'sky',
+        mcq: [
+          { id:'vl_p1_1', part:'Vật lí • Phần I', type:'mcq', question:'Quy tắc nào sau đây không phải là quy tắc an toàn trong phòng thực hành?', options:['Phải bố trí dây điện gọn gàng, không bị vướng khi qua lại.','Tắt công tắc nguồn thiết bị điện trước khi cắm hoặc tháo thiết bị điện.','Đọc kĩ hướng dẫn sử dụng thiết bị, quan sát các chỉ dẫn, các kí hiệu trên các thiết bị thí nghiệm.','Khi vào phòng thí nghiệm là thực hiện luôn thí nghiệm.'], correct:3 },
+          { id:'vl_p1_2', part:'Vật lí • Phần I', type:'mcq', question:'Một người thực hiện động tác nằm sấp, chống tay xuống sàn nhà để nâng người lên. Hỏi sàn nhà đẩy người đó như thế nào?', options:['Đẩy xuống.','Đẩy sang bên.','Đẩy lên.','Không đẩy gì cả.'], correct:2 },
+          { id:'vl_p1_3', part:'Vật lí • Phần I', type:'mcq', question:'Đại lượng đặc trưng cho mức quán tính của một vật là', options:['gia tốc.','lực.','khối lượng.','vận tốc.'], correct:2 },
+          { id:'vl_p1_4', part:'Vật lí • Phần I', type:'mcq', question:'Cho hai lực đồng quy F₁ và F₂ có độ lớn lần lượt là 40 N và 30 N. Hợp lực của F₁ và F₂ có thể nhận giá trị là bao nhiêu? Biết hai lực hợp với nhau góc 180°.', options:['10 N.','50 N.','60 N.','40 N.'], correct:0, note:'α = 180° ⇒ F = |F₁ - F₂| = |40 - 30| = 10 N' },
+          { id:'vl_p1_5', part:'Vật lí • Phần I', type:'mcq', question:'Bạn A đi bộ từ nhà đến trường 3 km, do quên tập tài liệu nên quay về nhà lấy. Hỏi độ dịch chuyển của bạn A trong quá trình trên là bao nhiêu?', options:['3 km.','0 km.','4 km.','2 km.'], correct:1, note:'Điểm đầu và điểm cuối trùng nhau ⇒ d = 0 km' },
+          { id:'vl_p1_6', part:'Vật lí • Phần I', type:'mcq', question:'Một người ném một hòn đá theo phương ngang với tốc độ 10 m/s từ độ cao 1,6 m. Lấy g = 9,8 m/s². Tầm xa của hòn đá là', options:['9 m.','5,7 m.','0,28 m.','2,8 m.'], correct:1, note:'L = v₀√(2h/g) = 10√(3,2/9,8) ≈ 5,7 m' },
+          { id:'vl_p1_7', part:'Vật lí • Phần I', type:'mcq', question:'Một vật trượt trên mặt bàn nằm ngang. Hệ số ma sát là 0,1; lực ma sát là 10 N. Áp lực của vật lên mặt bàn có độ lớn là', options:['120 N.','60 N.','100 N.','50 N.'], correct:2, note:'N = Fms/μ = 10/0,1 = 100 N' },
+          { id:'vl_p1_8', part:'Vật lí • Phần I', type:'mcq', question:'Đối tượng nghiên cứu nào sau đây thuộc lĩnh vực Vật lí?', options:['Sự sinh trưởng và phát triển của các loài trong thế giới tự nhiên.','Sự cấu tạo và biến đổi các chất.','Dòng điện không đổi.','Hiện tượng quang hợp.'], correct:2 },
+          { id:'vl_p1_9', part:'Vật lí • Phần I', type:'mcq', question:'Một vật lúc đầu nằm trên mặt phẳng nằm ngang. Sau khi truyền một vận tốc đầu, vật chuyển động chậm dần vì có', options:['phản lực.','lực tác dụng.','lực ma sát.','quán tính.'], correct:2 },
+          { id:'vl_p1_10', part:'Vật lí • Phần I', type:'mcq', question:'Một cái vali được đặt trên một băng chuyền đang chuyển động trong sân bay. Lực giữ cho vali nằm yên trên băng chuyền là', options:['lực ma sát nghỉ.','phản lực của băng chuyền lên vali.','trọng lực tác dụng lên vali.','lực ma sát trượt.'], correct:0 },
+          { id:'vl_p1_11', part:'Vật lí • Phần I', type:'mcq', question:'Điều nào sau đây là sai khi nói về đặc điểm hai lực cân bằng?', options:['Hai lực có cùng độ lớn.','Hai lực ngược chiều nhau.','Hai lực có điểm đặt trên hai vật khác nhau.','Hai lực có cùng giá.'], correct:2 },
+          { id:'vl_p1_12', part:'Vật lí • Phần I', type:'mcq', question:'Để đo tốc độ của vật chuyển động ta cần dụng cụ gì?', options:['Thước dây.','Đồng hồ đo thời gian và dây dọi.','Thước dây và đồng hồ đo thời gian.','Đồng hồ đo thời gian.'], correct:2 },
+          { id:'vl_p1_13', part:'Vật lí • Phần I', type:'mcq', question:'Cặp “lực” và “phản lực” trong định luật III Newton', options:['tác dụng vào hai vật khác nhau.','không bằng nhau về độ lớn.','tác dụng vào cùng một vật.','bằng nhau về độ lớn nhưng không cùng giá.'], correct:0 },
+          { id:'vl_p1_14', part:'Vật lí • Phần I', type:'mcq', question:'Công thức liên hệ giữa độ dịch chuyển, vận tốc và gia tốc của chuyển động nhanh dần đều là', options:['v – v₀ = 2ad.','v² – v₀² = ad.','v² – v₀² = 2ad.','v₀² – v² = 2ad.'], correct:2 },
+          { id:'vl_p1_15', part:'Vật lí • Phần I', type:'mcq', question:'Chuyển động của vật nào dưới đây sẽ được coi là rơi tự do nếu được thả rơi?', options:['Một chiếc lá cây rụng.','Một chiếc khăn voan nhẹ.','Một viên sỏi.','Một sợi chỉ.'], correct:2 },
+          { id:'vl_p1_16', part:'Vật lí • Phần I', type:'mcq', question:'Câu nào sau đây sai khi nói về lực căng dây?', options:['Lực căng có phương trùng với chính sợi dây, chiều hướng từ hai đầu vào phần giữa của dây.','Lực căng dây có điểm đặt là điểm mà đầu dây tiếp xúc với vật.','Lực căng có thể là lực kéo hoặc lực nén.','Lực căng dây có bản chất là lực đàn hồi.'], correct:2 },
+          { id:'vl_p1_17', part:'Vật lí • Phần I', type:'mcq', question:'Theo định luật II Newton, gia tốc của một vật có độ lớn', options:['tỉ lệ nghịch với khối lượng của vật.','tỉ lệ thuận với khối lượng của vật.','tỉ lệ nghịch với lực tác dụng lên vật.','không phụ thuộc vào lực tác dụng lên vật.'], correct:0 },
+          { id:'vl_p1_18', part:'Vật lí • Phần I', type:'mcq', question:'Trong các cách viết công thức của định luật II Newton sau đây, cách viết đúng?', options:['F⃗ = ma','F⃗ = –ma⃗.','–F⃗ = ma⃗.','F⃗ = ma⃗.'], correct:3 },
+          { id:'vl_p1_19', part:'Vật lí • Phần I', type:'mcq', question:'Nếu làm tăng lực ép giữa hai mặt tiếp xúc lên thì hệ số ma sát giữa hai mặt tiếp xúc đó sẽ', options:['tăng lên.','giảm đi.','có thể tăng lên hoặc giảm đi.','không đổi.'], correct:3 },
+          { id:'vl_p1_20', part:'Vật lí • Phần I', type:'mcq', question:'Một người có trọng lượng 500 N đứng trên mặt đất. Lực mà mặt đất tác dụng lên người đó có độ lớn', options:['bằng 250 N.','lớn hơn 500 N.','bằng 500 N.','nhỏ hơn 500 N.'], correct:2 },
+          { id:'vl_p1_21', part:'Vật lí • Phần I', type:'mcq', question:'Đơn vị nào sau đây là đơn vị của lực?', options:['N.','m.','m/s.','kg.'], correct:0 },
+          { id:'vl_p1_22', part:'Vật lí • Phần I', type:'mcq', question:'Phép phân tích lực cho phép ta thay thế', options:['một lực bằng một lực khác.','các vectơ lực bằng vectơ gia tốc.','một lực bằng hai hay nhiều lực thành phần.','nhiều lực bằng một lực duy nhất.'], correct:2 },
+          { id:'vl_p1_23', part:'Vật lí • Phần I', type:'mcq', question:'Định luật quán tính là tên gọi thay thế cho định luật nào?', options:['Định luật II Newton.','Định luật III Newton.','Định luật bảo toàn năng lượng.','Định luật I Newton.'], correct:3 },
+          { id:'vl_p1_24', part:'Vật lí • Phần I', type:'mcq', question:'Khi một ôtô đột ngột phanh gấp thì người ngồi trong xe', options:['ngả về phía sau.','dừng lại ngay.','ngả người sang bên cạnh.','chúi người về phía trước.'], correct:3 },
+          { id:'vl_p1_25', part:'Vật lí • Phần I', type:'mcq', question:'Một chất điểm được thả rơi tự do từ độ cao H tại nơi có gia tốc trọng trường g. Biểu thức tính thời gian rơi đến khi chạm đất là', options:['t = √(2Hg).','t = √(2g / H).','t = 2√H.','t = √(2H / g).'], correct:3 },
+          { id:'vl_p1_26', part:'Vật lí • Phần I', type:'mcq', question:'Lực kế đang chỉ ở vạch 10 N. Nếu lấy g = 9,8 m/s². Khối lượng của vật treo vào lực kế bằng', options:['20 kg.','1,02 kg.','2,04 kg.','9,8 kg.'], correct:1, note:'m = P/g = 10/9,8 ≈ 1,02 kg' },
+          { id:'vl_p1_27', part:'Vật lí • Phần I', type:'mcq', question:'Phát biểu nào sau đây là đúng?', options:['Trọng lực là lực hấp dẫn giữa vật và Trái đất.','Trọng lực là lực hấp dẫn do Trái đất tác dụng lên vật gây ra biến đổi cho vật.','Trọng lực là lực hấp dẫn do Trái đất tác dụng lên vật gây ra cho vật gia tốc rơi tự do.','Trọng lực là lực hấp dẫn do Trái đất tác dụng lên vật gây ra chuyển động cho vật.'], correct:2 },
+          { id:'vl_p1_28', part:'Vật lí • Phần I', type:'mcq', question:'Nếu một vật đang chuyển động có gia tốc mà lực tác dụng lên vật giảm đi thì vật sẽ thu được gia tốc như thế nào?', options:['Bằng 0.','Lớn hơn.','Nhỏ hơn.','Không thay đổi.'], correct:2 },
+          { id:'vl_p1_30', part:'Vật lí • Phần I', type:'mcq', question:'Hai lực cân bằng là hai lực tác dụng vào cùng một vật, có đặc điểm nào sau đây?', options:['Cùng phương, cùng chiều và cùng độ lớn.','Cùng độ lớn nhưng khác phương.','Cùng giá, cùng độ lớn nhưng ngược chiều.','Cùng chiều nhưng khác độ lớn.'], correct:2 },
+          { id:'vl_p1_31', part:'Vật lí • Phần I', type:'mcq', question:'Đơn vị đo của lực trong hệ đơn vị SI là gì?', options:['Kilôgam (kg).','Niutơn (N).','Jun (J).','Oát (W).'], correct:1 },
+          { id:'vl_p1_32', part:'Vật lí • Phần I', type:'mcq', question:'Quán tính là tính chất của mọi vật có xu hướng như thế nào?', options:['Bảo toàn trạng thái đứng yên hoặc chuyển động thẳng đều (bảo toàn vận tốc) của vật.','Luôn tăng nhanh vận tốc khi chịu lực tác dụng.','Dừng lại ngay lập tức khi không còn lực tác dụng.','Tự biến đổi khối lượng của vật.'], correct:0 },
+          { id:'vl_p1_33', part:'Vật lí • Phần I', type:'mcq', question:'Theo Định luật 2 Newton, vectơ gia tốc a⃗ của một vật luôn có hướng như thế nào so với vectơ hợp lực F⃗ tác dụng lên vật?', options:['Ngược hướng với hợp lực F⃗.','Cùng hướng với hợp lực F⃗.','Vuông góc với hợp lực F⃗.','Tạo với hợp lực F⃗ một góc 45°.'], correct:1 },
+          { id:'vl_p1_34', part:'Vật lí • Phần I', type:'mcq', question:'Cặp “lực và phản lực” trong Định luật 3 Newton có đặc điểm nào sau đây?', options:['Xuất hiện và mất đi đồng thời, tác dụng vào hai vật khác nhau.','Tác dụng vào cùng một vật nên triệt tiêu lẫn nhau.','Cùng hướng và cùng độ lớn.','Xuất hiện lệch thời gian nhau.'], correct:0 },
+          { id:'vl_p1_35', part:'Vật lí • Phần I', type:'mcq', question:'Khi một người đứng trên sàn dùng tay đẩy mạnh vào tường một lực F⃗, lực do tường tác dụng trở lại tay người có đặc điểm gì?', options:['Lớn hơn lực F⃗ và cùng chiều.','Nhỏ hơn lực F⃗ và ngược chiều.','Cùng độ lớn với F⃗ nhưng ngược chiều.','Bằng 0⃗.'], correct:2 },
+          { id:'vl_p1_36', part:'Vật lí • Phần I', type:'mcq', question:'Điểm đặt của trọng lực tác dụng lên một vật được gọi là vị trí nào của vật?', options:['Trung điểm đường cao.','Trọng tâm của vật.','Đỉnh cao nhất của vật.','Điểm tiếp xúc với mặt đất.'], correct:1 },
+          { id:'vl_p1_37', part:'Vật lí • Phần I', type:'mcq', question:'Lực căng dây xuất hiện tại vị trí nào khi sợi dây bị kéo căng?', options:['Xuất hiện tại hai đầu dây và mọi điểm trên dây, hướng dọc theo sợi dây vào phía trong.','Chỉ xuất hiện tại điểm chính giữa sợi dây.','Hướng vuông góc với sợi dây.','Hướng từ trong ra ngoài hai đầu dây.'], correct:0 },
+          { id:'vl_p1_38', part:'Vật lí • Phần I', type:'mcq', question:'Hệ số ma sát trượt μ phụ thuộc chủ yếu vào yếu tố nào sau đây?', options:['Diện tích bề mặt tiếp xúc.','Tốc độ trượt của vật.','Vật liệu và tình trạng (độ nhẵn, độ nhám) của hai bề mặt tiếp xúc.','Khối lượng của vật trượt.'], correct:2 },
+          { id:'vl_p1_39', part:'Vật lí • Phần I', type:'mcq', question:'Lực ma sát trượt xuất hiện ở bề mặt tiếp xúc khi nào?', options:['Khi một vật trượt trên bề mặt của một vật khác.','Khi vật đặt đứng yên trên mặt phẳng ngang.','Khi vật chuyển động trong chất lỏng.','Khi vật lăn không trượt.'], correct:0 },
+          { id:'vl_p1_40', part:'Vật lí • Phần I', type:'mcq', question:'Tại sao lực và phản lực trong tương tác giữa hai vật KHÔNG thể triệt tiêu lẫn nhau?', options:['Vì chúng có độ lớn khác nhau.','Vì chúng tác dụng vào hai vật khác nhau.','Vì chúng cùng chiều với nhau.','Vì chúng xuất hiện không đồng thời.'], correct:1 }
+        ],
+        tf: [
+          { id:'vl_p2_1', part:'Vật lí • Phần II', type:'tf', question:'Đặc điểm của hai lực cân bằng:', statements:[
+            { label:'a', text:'Cùng nằm dọc theo một đường thẳng.', answer:true },
+            { label:'b', text:'Bằng nhau về độ lớn.', answer:true },
+            { label:'c', text:'Tác dụng lên hai vật khác nhau.', answer:false },
+            { label:'d', text:'Ngược chiều với nhau.', answer:true }
+          ]},
+          { id:'vl_p2_2', part:'Vật lí • Phần II', type:'tf', question:'Thả một vật rơi tự do từ độ cao 20 m so với mặt đất. Lấy g = 10 m/s².', statements:[
+            { label:'a', text:'Vật rơi tự do dưới tác dụng của trọng lực.', answer:true },
+            { label:'b', text:'Chuyển động rơi tự do là chuyển động thẳng nhanh dần đều.', answer:true },
+            { label:'c', text:'Thời gian vật rơi là 4 s.', answer:false },
+            { label:'d', text:'Vận tốc của vật lúc chạm đất là 40 m/s.', answer:false }
+          ]},
+          { id:'vl_p2_3', part:'Vật lí • Phần II', type:'tf', diagram:'graph', question:'Hình bên mô tả đồ thị độ dịch chuyển – thời gian của một chiếc xe ô tô (xem như trên một đường thẳng).', statements:[
+            { label:'a', text:'Ô tô chuyển động theo chiều dương.', answer:true },
+            { label:'b', text:'Độ dịch chuyển của ô tô sau khi chuyển động được 1 h là 90 km.', answer:false },
+            { label:'c', text:'Chuyển động của ô tô là chuyển động thẳng đều.', answer:true },
+            { label:'d', text:'Vận tốc của ô tô là 90 km/h.', answer:false }
+          ]},
+          { id:'vl_p2_4', part:'Vật lí • Phần II', type:'tf', question:'Một vật m = 1 kg đặt trên mặt bàn ngang, chịu lực kéo F = 4 N theo phương ngang. Hệ số ma sát μ = 0,1, g = 10 m/s².', statements:[
+            { label:'a', text:'Phản lực của mặt phẳng ngang lên vật bằng 10 N.', answer:true },
+            { label:'b', text:'Lực ma sát giữa vật với mặt phẳng ngang là 2 N.', answer:false },
+            { label:'c', text:'Gia tốc của vật là 2 m/s².', answer:false }
+          ]},
+          { id:'vl_p2_5', part:'Vật lí • Phần II', type:'tf', question:'Hai học sinh A và B cùng đẩy một hòm gỗ nằm ngang với lực F₁ = 60 N và F₂ = 80 N.', statements:[
+            { label:'a', text:'Lực đơn lẻ thay thế hai lực đẩy F⃗₁ và F⃗₂ có tác dụng giống hệt hai lực đó gọi là hợp lực.', answer:true },
+            { label:'b', text:'Nếu cùng hướng, độ lớn hợp lực là 140 N.', answer:true },
+            { label:'c', text:'Nếu ngược hướng, độ lớn hợp lực là 140 N.', answer:false },
+            { label:'d', text:'Nếu góc hợp bởi hai lực là 60°, độ lớn hợp lực là 100 N.', answer:false }
+          ]}
+        ],
+        short: [
+          { id:'vl_p3_1', part:'Vật lí • Phần III', type:'short', question:'Đo chiều dày cuốn sách 3 lần được: 3,5 cm; 3,6 cm; 3,4 cm. Giá trị trung bình của phép đo là bao nhiêu cm?', answer:'3.5' },
+          { id:'vl_p3_2', part:'Vật lí • Phần III', type:'short', question:'Vật có khối lượng 3 kg ở nơi có g = 10 m/s². Trọng lượng của vật là bao nhiêu Newton (N)?', answer:'30' },
+          { id:'vl_p3_3', part:'Vật lí • Phần III', type:'short', question:'Vật có khối lượng 0,5 kg chịu hợp lực không đổi 12 N. Gia tốc của vật là bao nhiêu m/s²?', answer:'24' },
+          { id:'vl_p3_4', part:'Vật lí • Phần III', type:'short', question:'Ném ngang vật từ độ cao 20 m với vận tốc đầu 4 m/s, g = 10 m/s². Tầm ném xa là bao nhiêu mét (m)?', answer:'8' },
+          { id:'vl_p3_5', part:'Vật lí • Phần III', type:'short', question:'Xe máy chạy thẳng đều v₀ = 10 m/s rồi tăng ga nhanh dần đều với a = 1,2 m/s². Vận tốc sau 5 s là bao nhiêu m/s?', answer:'16' },
+          { id:'vl_p3_6', part:'Vật lí • Phần III', type:'short', question:'Hai lực đồng quy vuông góc có độ lớn 5 N và 12 N. Độ lớn hợp lực bằng bao nhiêu N?', answer:'13' },
+          { id:'vl_p3_7', part:'Vật lí • Phần III', type:'short', question:'Thả rơi tự do vật tại nơi có g = 10 m/s², thời gian rơi 6 s. Quãng đường rơi là bao nhiêu mét (m)?', answer:'180' },
+          { id:'vl_p3_8', part:'Vật lí • Phần III', type:'short', question:'Vật trượt trên mặt bàn ngang, μ = 0,5, Fms = 100 N. Áp lực lên mặt bàn bằng bao nhiêu N?', answer:'200' },
+          { id:'vl_p3_9', part:'Vật lí • Phần III', type:'short', question:'Lực kéo F = 60 N hợp phương ngang góc 30°. Độ lớn lực thành phần Fx là bao nhiêu N? (làm tròn 2 chữ số thập phân)', answer:'51.96' },
+          { id:'vl_p3_10', part:'Vật lí • Phần III', type:'short', question:'Lực ngang F = 15 N kéo hòm gỗ m = 5 kg đứng yên trên sàn nhẵn. Vận tốc sau 4 s là bao nhiêu m/s?', answer:'12' }
+        ],
+        essay: [
+          { id:'vl_p4_1', part:'Vật lí • Phần IV', type:'essay', question:'Bài 1: Vật rơi tự do tại nơi có g = 10 m/s², thời gian rơi là 4 s. Tính: a) quãng đường rơi; b) vận tốc lúc chạm đất.', suggestion:['a) s = ½gt² = ½ · 10 · 4² = 80 m.','b) v = gt = 10 · 4 = 40 m/s.'] },
+          { id:'vl_p4_2', part:'Vật lí • Phần IV', type:'essay', diagram:'ball', question:'Câu 2: Vật nặng m = 0,2 kg treo vào sợi dây không dãn (g = 10 m/s²). a) Biểu diễn các lực tác dụng lên vật. b) Xác định lực căng dây khi cân bằng.', suggestion:['a) Trọng lực P⃗ (thẳng đứng xuống dưới, đặt tại tâm vật) và lực căng T⃗ (thẳng đứng lên trên, đặt tại chỗ buộc dây). Hai vectơ cùng phương, ngược chiều, độ dài bằng nhau.','b) Khi cân bằng: T = P = mg = 0,2 · 10 = 2 N.'] },
+          { id:'vl_p4_3', part:'Vật lí • Phần IV', type:'essay', question:'Câu 3: Ném ngang vật ở độ cao 90 m với v₀ = 30 m/s, g = 10 m/s². Tính: a) thời gian rơi; b) tầm ném xa.', suggestion:['a) t = √(2h/g) = √(180/10) = 3√2 ≈ 4,24 s.','b) L = v₀ · t = 30 · 3√2 = 90√2 ≈ 127,28 m.'] },
+          { id:'vl_p4_4', part:'Vật lí • Phần IV', type:'essay', question:'Bài 4: Vật m = 5 kg nằm yên trên mặt phẳng ngang, chịu lực kéo ngang Fk, trượt nhanh dần đều với a = 3 m/s², Fms = 6 N. Tính: a) độ lớn lực kéo; b) tốc độ sau 10 s.', suggestion:['a) Fk - Fms = ma ⇒ Fk = 5·3 + 6 = 21 N.','b) v = v₀ + at = 0 + 3·10 = 30 m/s.'] },
+          { id:'vl_p4_5', part:'Vật lí • Phần IV', type:'essay', question:'Câu 5: Xe ô tô đồ chơi m = 3 kg đứng yên trên sàn phẳng nhẵn, chịu lực kéo ngang F = 6 N. Tính: a) gia tốc a; b) vận tốc và quãng đường sau t = 4 s.', suggestion:['a) a = F/m = 6/3 = 2 m/s².','b) v = at = 2·4 = 8 m/s; s = ½at² = ½·2·4² = 16 m.'] }
+        ]
+      },
+
+      history: {
+        name: 'Lịch Sử 10',
+        badge: 'LỊCH SỬ 10',
+        color: 'amber',
+        mcq: [
+          { id:'ls_p1_1', part:'Lịch sử • Phần I', type:'mcq', question:'Những yếu tố cốt lõi của kĩ thuật số trong cuộc Cách mạng công nghiệp lần thứ tư là gì?', options:['Trí tuệ nhân tạo (AI), Internet kết nối vạn vật (IoT), Dữ liệu lớn (Big Data).','Internet kết nối vạn vật (IoT), công nghệ sinh học, công nghệ liên ngành.','Kĩ thuật số, công nghệ sinh học, công nghệ liên ngành và đa ngành.','Trí tuệ nhân tạo (AI), Internet kết nối vạn vật (IoT), công nghệ sinh học.'], correct:0 },
+          { id:'ls_p1_2', part:'Lịch sử • Phần I', type:'mcq', question:'Từ thế kỉ VII đến cuối thế kỉ XV là giai đoạn văn minh Đông Nam Á', options:['bước đầu phát triển.','phát triển rực rỡ.','bước đầu hình thành.','khủng hoảng, suy yếu.'], correct:1 },
+          { id:'ls_p1_3', part:'Lịch sử • Phần I', type:'mcq', question:'Quốc gia khởi đầu cuộc Cách mạng công nghiệp lần thứ nhất (nửa sau thế kỉ XVIII) là', options:['Mĩ.','Đức.','Anh.','Pháp.'], correct:2 },
+          { id:'ls_p1_4', part:'Lịch sử • Phần I', type:'mcq', question:'Một trong những tác động tiêu cực của các cuộc cách mạng công nghiệp thời hiện đại về mặt văn hóa đối với các quốc gia, dân tộc hiện nay là', options:['gia tăng số lượng công nhân có trình độ cao.','gia tăng tình trạng thất nghiệp trên toàn cầu.','nguy cơ đánh mất bản sắc văn hóa truyền thống.','thúc đẩy sự phát triển xu thế toàn cầu hóa.'], correct:2 },
+          { id:'ls_p1_5', part:'Lịch sử • Phần I', type:'mcq', question:'Nội dung nào sau đây phản ánh đúng ý nghĩa của việc Giêm Oát phát minh ra máy hơi nước ở Anh (1784)?', options:['Mở đầu cuộc Cách mạng công nghiệp lần thứ hai ở nước Anh.','Tạo ra nguồn động lực mới, khởi đầu quá trình công nghiệp hóa.','Giúp năng suất của người thợ dệt tăng lên gần 40 lần.','Đưa nhân loại bước sang thời đại văn minh thông tin.'], correct:1 },
+          { id:'ls_p1_6', part:'Lịch sử • Phần I', type:'mcq', question:'Nội dung nào sau đây là điểm tương đồng về cơ sở xã hội dẫn đến sự hình thành của nền văn minh Chăm-pa và Phù Nam?', options:['Sự kết hợp giữa người bản địa với bộ phận dân di cư.','Ngành nông nghiệp lúa nước đóng vai trò chủ đạo.','Tiếp thu có chọn lọc ảnh hưởng văn hóa Ai Cập.','Chịu ảnh hưởng sâu sắc của văn minh Trung Hoa.'], correct:0 },
+          { id:'ls_p1_7', part:'Lịch sử • Phần I', type:'mcq', question:'Hiện vật nào sau đây trở thành biểu tượng tiêu biểu của nền văn minh Văn Lang – Âu Lạc?', options:['Tiền đồng Óc Eo.','Phù điêu Khương Mỹ.','Trống đồng Đông Sơn.','Tượng Phật Đồng Dương.'], correct:2 },
+          { id:'ls_p1_8', part:'Lịch sử • Phần I', type:'mcq', question:'Nhận xét nào sau đây phản ánh đúng ý nghĩa việc cư dân Đông Nam Á sáng tạo ra chữ viết riêng của mình từ thời kì cổ - trung đại?', options:['Tạo điều kiện cho sự ra đời của Nhà nước và các quốc gia thống nhất.','Thể hiện tinh thần tự chủ, không vay mượn yếu tố văn hóa bên ngoài.','Tạo điều kiện cho sự phát triển rực rỡ của nền văn học dân tộc.','Tạo tiền đề trực tiếp cho sự phát triển kinh tế, khoa học kĩ thuật.'], correct:2 },
+          { id:'ls_p1_9', part:'Lịch sử • Phần I', type:'mcq', question:'Cư dân các nước Đông Nam Á tiếp nhận chữ viết cổ Ấn Độ, Trung Quốc và sáng tạo thành chữ viết của mình nhằm mục đích gì?', options:['Chứng minh sự khác biệt giữa các tiếng.','Làm phong phú tiếng Hán và tiếng Phạn.','Ghi ngôn ngữ bản địa của riêng mình.','Dùng làm ngôn ngữ chung liên quốc gia.'], correct:2 },
+          { id:'ls_p1_10', part:'Lịch sử • Phần I', type:'mcq', question:'Nền văn minh Văn Lang – Âu Lạc được hình thành chủ yếu trên lưu vực các con sông nào sau đây?', options:['Sông Ấn, sông Hằng, sông Hồng.','Sông Hồng, sông Thu Bồn, sông Đà.','Sông Hồng, sông Mã, sông Cả.','Sông Tiền, sông Hậu, sông Đồng Nai.'], correct:2 },
+          { id:'ls_p1_11', part:'Lịch sử • Phần I', type:'mcq', question:'Kho dữ liệu khổng lồ đóng vai trò rất quan trọng đối với sự phát triển công nghệ trong thời đại Cách mạng công nghiệp 4.0 được gọi là', options:['Cloud.','In 3D.','AI.','Big Data.'], correct:3 },
+          { id:'ls_p1_12', part:'Lịch sử • Phần I', type:'mcq', question:'Văn minh Chăm-pa bắt nguồn từ nền văn hóa khảo cổ nào sau đây?', options:['Văn hóa Đông Sơn.','Văn hóa Hạ Long.','Văn hóa Sa Huỳnh.','Văn hóa Óc Eo.'], correct:2 },
+          { id:'ls_p1_13', part:'Lịch sử • Phần I', type:'mcq', question:'Văn minh Đông Nam Á từ thế kỉ XVI đến thế kỉ XIX có điểm khác biệt nào sau đây so với giai đoạn từ thế kỉ VII đến cuối thế kỉ XV?', options:['Chịu ảnh hưởng sâu sắc của văn minh Trung Hoa.','Bắt đầu hình thành các quốc gia phong kiến lớn mạnh.','Có sự du nhập của yếu tố văn hóa đến từ phương Tây.','Nền văn minh bước vào giai đoạn phát triển cực thịnh.'], correct:2 },
+          { id:'ls_p1_14', part:'Lịch sử • Phần I', type:'mcq', question:'So với kĩ thuật xây dựng truyền thống, quá trình xây dựng tòa nhà bằng công nghệ in 3D có ưu điểm nổi bật nào sau đây?', options:['Tiết kiệm nhân lực và chi phí.','Có khả năng chịu nhiệt độ cao hơn.','Giá thành luôn cạnh tranh tuyệt đối.','Sản phẩm luôn đẹp và bền hơn.'], correct:0 },
+          { id:'ls_p1_15', part:'Lịch sử • Phần I', type:'mcq', question:'Năm 1764, người thợ dệt Giêm Ha-gri-vơ (Anh) đã sáng chế ra', options:['máy hơi nước.','máy kéo sợi Gien-ni.','đầu máy xe lửa.','máy dệt chạy sức nước.'], correct:1 },
+          { id:'ls_p1_16', part:'Lịch sử • Phần I', type:'mcq', question:'Nhận xét nào dưới đây là không đúng về vai trò của nền văn minh Văn Lang – Âu Lạc đối với tiến trình phát triển của lịch sử Việt Nam?', options:['Góp phần định hình bản sắc văn hóa dân tộc Việt Nam.','Đặt nền tảng cho sự phát triển của các nền văn minh sau này.','Đưa Việt Nam trở thành quốc gia giàu mạnh nhất khu vực.','Là nền văn minh đầu tiên của lịch sử dân tộc Việt Nam.'], correct:2 },
+          { id:'ls_p1_17', part:'Lịch sử • Phần I', type:'mcq', question:'Thương cảng nào đã trở thành trung tâm buôn bán đường biển sầm uất của vương quốc Phù Nam?', options:['Vân Đồn.','Óc Eo.','Thị Nại.','Hội An.'], correct:1 },
+          { id:'ls_p1_18', part:'Lịch sử • Phần I', type:'mcq', question:'Nội dung nào sau đây là điểm tương đồng về kinh tế giữa văn minh Văn Lang – Âu Lạc với văn minh Chăm-pa?', options:['Kinh tế nông nghiệp là chủ đạo.','Giao lưu buôn bán với phương Tây.','Chịu ảnh hưởng văn minh Trung Hoa.','Kĩ thuật xây tháp đạt trình độ cao.'], correct:0 },
+          { id:'ls_p1_19', part:'Lịch sử • Phần I', type:'mcq', question:'Loại chữ viết nào sau đây của cư dân Đông Nam Á được sáng tạo trên cơ sở chữ Hán?', options:['Chữ Nôm.','Chữ Miến cổ.','Chữ Chăm cổ.','Nhà sàn.'], correct:0 },
+          { id:'ls_p1_20', part:'Lịch sử • Phần I', type:'mcq', question:'Kiến trúc dân gian nào sau đây được coi là biểu tượng văn hóa thích hợp với điều kiện khí hậu nóng ẩm ở các địa hình khác nhau của cư dân Đông Nam Á?', options:['Nhà trên sông.','Nhà sàn.','Nhà trệt.','Nhà mái bằng.'], correct:1 }
+        ],
+        tf: [
+          { id:'ls_p2_1', part:'Lịch sử • Phần II', type:'tf', question:'Đọc đoạn tư liệu về quá trình công nghiệp hóa và đô thị hóa ở các nước tư bản phương Tây đầu thế kỉ XX:', passage:'“Làn sóng công nghiệp hóa, mức tăng dân số cao, quá trình đô thị hóa tăng tốc đã làm thay đổi hoàn toàn bộ mặt các nước tư bản phương Tây những năm đầu thế kỉ XX. Lần đầu tiên trong lịch sử nhân loại, khoảng gần 50% dân số các nước phương Tây sống trong các đô thị. Những tòa nhà chọc trời bắt đầu được xây dựng... Năm 1885, tòa nhà 10 tầng đầu tiên được xây dựng ở Chicagô, sau đó là tòa nhà cao 57 tầng được khánh thành ở New York năm 1913.”', statements:[
+            { label:'a', text:'Đoạn tư liệu phản ánh tác động của cuộc cách mạng công nghiệp cuối thế kỉ XIX đầu thế kỉ XX về mặt xã hội.', answer:true },
+            { label:'b', text:'Đầu thế kỉ XX, do sự phát triển của nông nghiệp và sự suy giảm của công nghiệp, dân số sống trong các đô thị ở phương Tây đã chiếm một nửa tổng dân số đất nước.', answer:false },
+            { label:'c', text:'Sự phát triển nhanh chóng của nền sản xuất vật chất cuối thế kỉ XIX đầu thế kỉ XX đã kéo theo những biến đổi quan trọng trong cơ cấu dân cư các nước tư bản chủ nghĩa.', answer:true },
+            { label:'d', text:'Sự xuất hiện của các trung tâm kinh tế như Chicagô, New York là hệ quả tất yếu của quá trình công nghiệp hóa, đô thị hóa ở các nước phương Tây.', answer:true }
+          ]},
+          { id:'ls_p2_2', part:'Lịch sử • Phần II', type:'tf', question:'Đọc đoạn tư liệu về sự du nhập chữ Phạn vào Đông Nam Á:', passage:'“Bia Võ Cạnh có niên đại thế kỉ III – IV là bia chữ Phạn cổ nhất ở Đông Nam Á và cũng là bằng chứng đầu tiên về sự du nhập chữ Phạn vào Chămpa... Song cũng như nhiều dân tộc khác ở Đông Nam Á, người Chăm đã sớm tiếp thu văn tự cổ Ấn Độ để sáng tạo ra chữ viết của chính mình.”', statements:[
+            { label:'a', text:'Thông qua các văn bia cổ, có thể khẳng định cư dân Đông Nam Á chỉ tiếp thu và sử dụng duy nhất chữ Phạn của Ấn Độ trong suốt thời kì tồn tại.', answer:false },
+            { label:'b', text:'Đoạn tư liệu cung cấp thông tin về sự du nhập của chữ Phạn vào Đông Nam Á.', answer:true },
+            { label:'c', text:'Việc người Chăm và nhiều dân tộc Đông Nam Á sáng tạo ra chữ viết riêng trên cơ sở văn tự Ấn Độ thể hiện tinh thần tiếp biến văn hóa sáng tạo.', answer:true },
+            { label:'d', text:'Bia Võ Cạnh là minh chứng cho thấy ảnh hưởng của văn minh Ấn Độ đến khu vực Đông Nam Á về mặt chữ viết.', answer:true }
+          ]},
+          { id:'ls_p2_3', part:'Lịch sử • Phần II', type:'tf', question:'Đọc đoạn tư liệu về tác động của Cách mạng công nghiệp 4.0 đến lao động:', passage:'“Phổ biến nhất là dự đoán cho rằng lao động hiện tại sẽ bị AI, Robot và IoT thay thế... đến năm 2035, 34% lao động tại Anh, 42% tại Mĩ, 49% tại Nhật Bản sẽ bị thay thế; 98% lao động trong ngành vận tải sẽ thất nghiệp, số lượng người lao động trong tài chính, bác sĩ, luật sư cũng giảm mạnh.”', statements:[
+            { label:'a', text:'Cuộc Cách mạng công nghiệp lần thứ tư dẫn đến nguy cơ tình trạng thất nghiệp trên toàn cầu gia tăng, đặc biệt trong ngành vận tải.', answer:true },
+            { label:'b', text:'AI và Robot chỉ có thể thay thế sức lao động chân tay của con người trong lĩnh vực sản xuất vật chất, không tác động đến các ngành dịch vụ.', answer:false },
+            { label:'c', text:'Cuộc cách mạng công nghiệp lần thứ tư chỉ dẫn đến những hệ lụy tiêu cực cho lực lượng lao động trong tương lai.', answer:false },
+            { label:'d', text:'Đoạn tư liệu đưa ra những dự đoán về sự thay đổi của lực lượng lao động dưới tác động của cuộc Cách mạng công nghiệp lần thứ tư.', answer:true }
+          ]},
+          { id:'ls_p2_4', part:'Lịch sử • Phần II', type:'tf', question:'Đọc đoạn tư liệu về nền văn minh của người Việt cổ:', passage:'“Nền văn minh của người Việt cổ với biểu tượng trống đồng Đông Sơn thực chất là một nền văn minh nông nghiệp trồng lúa nước dựa trên nền tảng cộng đồng xóm làng và một cơ cấu chính trị nhà nước phôi thai; ... đặt cơ sở vững chắc cho toàn bộ sự tồn tại và phát triển của quốc gia - dân tộc sau đó.”', statements:[
+            { label:'a', text:'Đoạn tư liệu cung cấp thông tin về đặc trưng và giá trị của nền văn minh đầu tiên của người Việt cổ.', answer:true },
+            { label:'b', text:'Toàn bộ sự tồn tại và phát triển của quốc gia - dân tộc Việt Nam trong các giai đoạn sau này đều phụ thuộc hoàn toàn và bất biến vào văn minh Việt cổ.', answer:false },
+            { label:'c', text:'Bản chất của nền văn minh người Việt cổ là kinh tế nông nghiệp trồng lúa nước chủ đạo gắn với cộng đồng xóm làng và tổ chức nhà nước sơ khai.', answer:true },
+            { label:'d', text:'“Nền văn minh của người Việt cổ với biểu tượng trống đồng Đông Sơn” chính là nền văn minh Văn Lang – Âu Lạc.', answer:true }
+          ]},
+          { id:'ls_p2_5', part:'Lịch sử • Phần II', type:'tf', question:'Đọc đoạn tư liệu về điều kiện tự nhiên vương quốc cổ Chăm-pa:', passage:'“Vùng đất này (Chăm-pa) được coi là vùng có khí hậu khô hạn nhất miền Trung, đồng bằng hẹp, khô hạn, cồn cát chiếm tỉ lệ cao. Trong những vùng ngăn cách bởi dải Hoành Sơn, có không gian khép kín, ba mặt là núi, hướng đông mở ra biển,... Mối liên hệ giữa các vùng với nhau chủ yếu là giao thông đường biển.”', statements:[
+            { label:'a', text:'Theo đoạn tư liệu, phương thức di chuyển và liên hệ chủ yếu giữa các vùng ở Chăm-pa là giao thông đường biển.', answer:true },
+            { label:'b', text:'Đoạn tư liệu cung cấp thông tin về điều kiện tự nhiên và đặc điểm địa hình của vương quốc cổ Chăm-pa.', answer:true },
+            { label:'c', text:'Do điều kiện tự nhiên khô hạn và đồng bằng nhỏ hẹp nên cư dân Chăm-pa hoàn toàn không thể phát triển nông nghiệp trồng lúa nước.', answer:false },
+            { label:'d', text:'Địa hình của vương quốc Chăm-pa bị chia cắt, phức tạp bởi các dãy núi ăn sát ra biển tạo thành những không gian đồng bằng nhỏ hẹp.', answer:true }
+          ]},
+          { id:'ls_p2_6', part:'Lịch sử • Phần II', type:'tf', question:'Đọc đoạn tư liệu về Trí tuệ nhân tạo (AI):', passage:'“Trí tuệ nhân tạo (AI) đã có những bước tiến ấn tượng nhờ sự gia tăng vượt bậc của năng lực điện toán cùng sự sẵn có của một khối lượng dữ liệu khổng lồ, từ phần mềm phát hiện thuốc mới đến thuật toán dự báo quan tâm văn hóa... Hệ quả là sự ra đời của công nghệ máy tự học và tự động hóa kiểu mới.”', statements:[
+            { label:'a', text:'Robot thông minh ngày nay có thể tự vận hành, tự lập trình và đưa ra phương án tối ưu mà hoàn toàn không cần đến dữ liệu đầu vào hay thuật toán.', answer:false },
+            { label:'b', text:'Theo đoạn tư liệu, Trí tuệ nhân tạo được ứng dụng trong việc phát hiện thuốc mới và dự báo xu hướng văn hóa.', answer:true },
+            { label:'c', text:'Sự ra đời của công nghệ “máy tự học” bắt nguồn từ năng lực điện toán vượt bậc cùng nguồn dữ liệu khổng lồ tích lũy trên không gian số.', answer:true },
+            { label:'d', text:'Đoạn tư liệu đề cập đến bước tiến và ứng dụng của Trí tuệ nhân tạo (AI) trong cuộc Cách mạng công nghiệp lần thứ tư.', answer:true }
+          ]}
+        ],
+        short: [],
+        essay: [
+          { id:'ls_p3_1', part:'Lịch sử • Tự luận', type:'essay', question:'Câu 1: Trình bày những nét chính về hành trình phát triển của văn minh Đông Nam Á thời cổ – trung đại (SGK tr.52).', suggestion:['• Giai đoạn 1 (Từ đầu Công nguyên – thế kỉ VII): Bước đầu hình thành các quốc gia đầu tiên (Phù Nam, Chăm-pa, Văn Lang – Âu Lạc…), chịu ảnh hưởng của văn minh Ấn Độ và Trung Hoa.','• Giai đoạn 2 (Thế kỉ VII – cuối thế kỉ XV): Giai đoạn phát triển rực rỡ với sự hình thành và thịnh đạt của các vương quốc phong kiến thống nhất (Đại Việt, Angkor, Sri Vijaya, Pagan…), sáng tạo chữ viết, kiến trúc, văn học độc đáo.','• Giai đoạn 3 (Thế kỉ XVI – thế kỉ XIX): Giai đoạn khủng hoảng, suy yếu của chế độ phong kiến; có sự du nhập văn hóa phương Tây và Hồi giáo.'] },
+          { id:'ls_p3_2', part:'Lịch sử • Tự luận', type:'essay', question:'Câu 2: Văn minh Văn Lang – Âu Lạc đã để lại những giá trị tiêu biểu nào cho dân tộc Việt Nam?', suggestion:['• Kinh tế nông nghiệp trồng lúa nước đóng vai trò chủ đạo.','• Văn hóa Đông Sơn với biểu tượng đỉnh cao là Trống đồng Đông Sơn.','• Mô hình nhà nước sơ khai, sự gắn kết cộng đồng xóm làng và truyền thống trị thủy, chống giặc ngoại xâm.','• Phong tục tập quán, tín ngưỡng bản địa (thờ cúng tổ tiên, các vị thần tự nhiên) và lối sống Việt Nam.'] },
+          { id:'ls_p3_3', part:'Lịch sử • Tự luận', type:'essay', question:'Câu 3: Nêu hiểu biết của em về Lễ hội Đền Hùng qua hai câu ca dao: “Dù ai đi ngược về xuôi / Nhớ ngày giỗ Tổ mùng mười tháng Ba”.', suggestion:['• Là ngày Quốc giỗ của dân tộc Việt Nam (10/3 âm lịch hàng năm) tại Đền Hùng (Phú Thọ) để tưởng nhớ các Vua Hùng có công dựng nước.','• Ý nghĩa: Giáo dục truyền thống yêu nước, đạo lí “Uống nước nhớ nguồn”, củng cố khối đại đoàn kết toàn dân tộc.','• Năm 2012, Tín ngưỡng thờ cúng Hùng Vương được UNESCO công nhận là Di sản văn hóa phi vật thể đại diện của nhân loại.'] }
+        ]
+      }
+    };
+
+    const ALL_VL = [...DATA.physics.mcq, ...DATA.physics.tf, ...DATA.physics.short, ...DATA.physics.essay];
+    const ALL_LS = [...DATA.history.mcq, ...DATA.history.tf, ...DATA.history.essay];
+    const ALL_QS = [...ALL_VL, ...ALL_LS];
+
+    // =========================================================================
+    // 4. STATE & ANTI-REPEAT QUEUE
+    // =========================================================================
+    const ELEMENTS = {
+      fire:    { icon: '🔥', label: 'Hệ Lửa', body: '#fdba74', line: '#dc2626' },
+      ice:     { icon: '❄️', label: 'Hệ Băng', body: '#cffafe', line: '#0891b2' },
+      thunder: { icon: '⚡', label: 'Hệ Sét', body: '#fde68a', line: '#7c3aed' },
+      water:   { icon: '💧', label: 'Hệ Nước', body: '#bfdbfe', line: '#1d4ed8' },
+      wind:    { icon: '🌪️', label: 'Hệ Gió', body: '#d1fae5', line: '#059669' },
+      earth:   { icon: '🪨', label: 'Hệ Đất', body: '#d6b48c', line: '#78350f' }
+    };
+    const SKINS = {
+      basic:  { label: 'Cơ bản', art: '' },
+      ninja:  { label: 'Ninja', art: '<path d="M16 46 Q60 34 104 46 L104 56 Q60 45 16 56Z" fill="#1e293b"/><path d="M102 48 L118 40 L112 52 L119 62 L102 55Z" fill="#1e293b"/><rect x="50" y="41" width="20" height="8" rx="2" fill="#cbd5e1"/>' },
+      wizard: { label: 'Pháp sư', art: '<path d="M62 -18 L88 36 L34 36Z" fill="#4c1d95"/><ellipse cx="61" cy="37" rx="42" ry="7" fill="#6d28d9"/><circle cx="60" cy="14" r="4" fill="#fde047"/><circle cx="72" cy="27" r="2.5" fill="#fde047"/>' },
+      king:   { label: 'Nhà vua', art: '<path d="M36 34 L32 2 L47 17 L60 -6 L73 17 L88 2 L84 34Z" fill="#facc15" stroke="#a16207" stroke-width="2.5" stroke-linejoin="round"/><circle cx="60" cy="23" r="5" fill="#e11d48"/>' },
+      cool:   { label: 'Kính ngầu', art: '<path d="M27 55 H93" stroke="#0f172a" stroke-width="4"/><rect x="30" y="54" width="26" height="17" rx="7" fill="#0f172a"/><rect x="64" y="54" width="26" height="17" rx="7" fill="#0f172a"/><path d="M36 58 l8 0 M70 58 l8 0" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>' },
+      gamer:  { label: 'Game thủ', art: '<path d="M18 62 C14 2 106 2 102 62" fill="none" stroke="#334155" stroke-width="7"/><rect x="7" y="52" width="17" height="28" rx="8" fill="#ec4899"/><rect x="96" y="52" width="17" height="28" rx="8" fill="#ec4899"/>' }
+    };
+    // Tài khoản cũ chưa chọn hệ hoặc skin sẽ dùng mặc định
+    const elementOf = c => Object.hasOwn(ELEMENTS, c?.element) ? c.element : 'fire';
+    const skinOf = c => Object.hasOwn(SKINS, c?.skin) ? c.skin : 'basic';
+    function bunSVG(c) {
+      const e = ELEMENTS[elementOf(c)];
+      return `<svg viewBox="0 -20 120 120" class="w-full h-full" role="img" aria-label="${e.label}, skin ${SKINS[skinOf(c)].label}">
+        <path d="M60 10 C66 20 108 34 108 66 C108 88 86 94 60 94 C34 94 12 88 12 66 C12 34 54 20 60 10Z" fill="${e.body}" stroke="${e.line}" stroke-width="3"/>
+        <path d="M60 13 Q55 28 42 36 M60 13 Q62 28 60 39 M60 13 Q66 28 79 36" fill="none" stroke="${e.line}" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="43" cy="62" r="5" fill="#1f1410"/><circle cx="77" cy="62" r="5" fill="#1f1410"/>
+        <path d="M52 73 Q60 82 68 73" fill="none" stroke="#1f1410" stroke-width="3" stroke-linecap="round"/>
+        ${SKINS[skinOf(c)].art}
+        <text x="100" y="96" font-size="22" text-anchor="middle">${e.icon}</text>
+      </svg>`;
+    }
+    // ===== HỆ THỐNG RANK: chỉnh điểm và mốc rank tại đây =====
+    const RP_CORRECT = 12;   // mỗi câu đúng
+    const RP_FULL_EXAM = 25; // thưởng khi làm hết một đề tổng hợp
+    const RANKS = [
+      { name: 'Đồng',        min: 0,    color: '#c2773f', div: true },
+      { name: 'Bạc',         min: 60,  color: '#cbd5e1', div: true },
+      { name: 'Vàng',        min: 150,  color: '#facc15', div: true },
+      { name: 'Bạch Kim',    min: 260,  color: '#5eead4', div: true },
+      { name: 'Kim Cương',   min: 390,  color: '#60a5fa', div: true },
+      { name: 'Tinh Anh',    min: 540, color: '#c084fc', div: true },
+      { name: 'Cao Thủ',     min: 720, color: '#f472b6' },
+      { name: 'Chiến Tướng', min: 930, color: '#fb923c' },
+      { name: 'Thách Đấu',   min: 1200, color: '#f43f5e' }
+    ];
+    function rankOf(rp) {
+      let i = 0;
+      while (i < RANKS.length - 1 && rp >= RANKS[i + 1].min) i++;
+      const r = RANKS[i], next = RANKS[i + 1];
+      let full = r.name;
+      if (r.div) full += ' ' + ['III', 'II', 'I'][Math.floor((rp - r.min) / ((next.min - r.min) / 3))];
+      const pct = next ? Math.round((rp - r.min) / (next.min - r.min) * 100) : 100;
+      return { ...r, i, full, next, pct };
+    }
+    function rankBadge(rp) {
+      const r = rankOf(rp);
+      return `<svg viewBox="0 0 48 52" class="w-full h-full" role="img" aria-label="Rank ${r.full}">
+        <path d="M24 2 L45 11 V28 C45 40 35 47 24 50 C13 47 3 40 3 28 V11Z" fill="${r.color}" fill-opacity="0.22" stroke="${r.color}" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M24 13 L28 22 L38 23 L30 30 L33 40 L24 34 L15 40 L18 30 L10 23 L20 22Z" fill="${r.color}"/>
+      </svg>`;
+    }
+    function addRP(n) {
+      const before = rankOf(stats.rp);
+      stats.rp += n; state.sessionRP += n; saveStats();
+      const after = rankOf(stats.rp);
+      if (after.full !== before.full) showToast(`Thăng hạng: ${after.full}! 🎉`, 'success');
+    }
+    function renderRankCard() {
+      const r = rankOf(stats.rp);
+      return `
+        <section class="glass-card rounded-2xl p-5 space-y-4">
+          <div class="flex items-center gap-4">
+            <div class="w-16 h-16 shrink-0">${rankBadge(stats.rp)}</div>
+            <div class="flex-1 space-y-1.5">
+              <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 class="text-xl font-black" style="color:${r.color}">${r.full}</h2>
+                <span class="text-sm font-black text-white">${stats.rp} RP</span>
+              </div>
+              <div class="h-2.5 rounded-full bg-black/40 overflow-hidden"><div class="h-full" style="width:${r.pct}%;background:${r.color}"></div></div>
+              <p class="text-xs text-slate-400">${r.next ? `Còn ${r.next.min - stats.rp} RP để lên ${r.next.name}` : 'Bạn đang ở bậc cao nhất'}</p>
+            </div>
+          </div>
+          <p class="text-xs text-slate-400">Mỗi câu đúng +${RP_CORRECT} RP • Làm hết đề tổng hợp +${RP_FULL_EXAM} RP</p>
+          <div class="flex flex-wrap gap-1.5">${RANKS.map((x, i) => `<span class="px-2 py-1 rounded-lg text-[11px] font-bold border ${i === r.i ? 'bg-white/10' : 'opacity-60'}" style="color:${x.color};border-color:${x.color}">${x.name} ${x.min}</span>`).join('')}</div>
+        </section>`;
+    }
+
+    let currentUser = null;   // uid Firebase
+    let profile = null;       // { username, name, element, skin }
+    let authMode = 'login';   // 'login' | 'register'
+    let pendingProfile = null;
+    let board = null;         // danh sách bảng xếp hạng từ máy chủ
+    let stopBoard = null;
+    let saveQueued = false;
+    let authBusy = true;      // đang chờ Firebase kiểm tra phiên đăng nhập
+    let stats = emptyStats();
+
+    const EMAIL_DOMAIN = '@banhbaodcap.example'; // chỉ để biến tên đăng nhập thành email cho Firebase
+    const configured = !FIREBASE_CONFIG.apiKey.startsWith('DAN_');
+    let auth = null, db = null;
+    if (configured && window.firebase) {
+      firebase.initializeApp(FIREBASE_CONFIG);
+      auth = firebase.auth();
+      db = firebase.firestore();
+    }
+    let settings = { shuffle: true, antiRepeat: true, instantFeedback: true, sound: true };
+    let state = {
+      view: 'home', // 'home' | 'quiz' | 'results'
+      subject: 'physics', // 'physics' | 'history'
+      mode: 'mcq',
+      modeTitle: '',
+      questions: [],
+      currentIndex: 0,
+      streak: 0,
+      maxSessionStreak: 0,
+      sessionXP: 0,
+      answers: {},
+      tfDraft: {},
+      essayRevealed: false,
+      essayDraftText: '',
+      locked: false
+    };
+
+    function emptyStats() { return { xp: 0, rp: 0, bestStreak: 0, completedIds: [], weakIds: [] }; }
+    function normalizeStats(p = {}) {
+      return {
+        xp: Number(p.xp) || 0,
+        rp: Number(p.rp) || 0,
+        bestStreak: Number(p.bestStreak) || 0,
+        completedIds: Array.isArray(p.completedIds) ? p.completedIds : [],
+        weakIds: Array.isArray(p.weakIds) ? p.weakIds : []
+      };
+    }
+    function publicData() {
+      return { name: profile.name, element: elementOf(profile), skin: skinOf(profile), rp: stats.rp, xp: stats.xp };
+    }
+    async function pushToServer() {
+      if (!currentUser || !profile) return;
+      const batch = db.batch();
+      batch.set(db.collection('users').doc(currentUser), { username: profile.username, stats });
+      batch.set(db.collection('players').doc(currentUser), publicData());
+      try { await batch.commit(); }
+      catch (e) { showToast('Chưa lưu được điểm lên máy chủ. Kiểm tra mạng nhé.', 'error'); }
+    }
+    // Gộp nhiều lần lưu liên tiếp thành một lần ghi
+    function saveStats() {
+      if (saveQueued) return;
+      saveQueued = true;
+      setTimeout(() => { saveQueued = false; pushToServer(); }, 0);
+    }
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+    }
+    function setAuthMode(m) { SoundFX.click(); authMode = m; render(); }
+    function authError(msg) {
+      const el = document.getElementById('auth-error');
+      if (el) el.textContent = msg;
+    }
+    async function submitAuth(e) {
+      e.preventDefault();
+      const f = e.target;
+      const username = f.username.value.trim().toLowerCase();
+      const password = f.password.value;
+      if (!/^[a-z0-9_]{3,20}$/.test(username)) return authError('Tên đăng nhập gồm 3–20 ký tự: chữ không dấu, số hoặc dấu _');
+      if (password.length < 6) return authError('Mật khẩu cần ít nhất 6 ký tự.');
+      const email = username + EMAIL_DOMAIN;
+      const button = f.querySelector('[type=submit]');
+
+      if (authMode === 'register') {
+        const name = f.displayName.value.trim();
+        if (name.length < 2) return authError('Tên nhân vật cần ít nhất 2 ký tự.');
+        if (password !== f.confirm.value) return authError('Hai lần nhập mật khẩu chưa khớp.');
+        pendingProfile = { username, name, element: f.element.value, skin: f.skin.value };
+      }
+
+      authError('');
+      button.disabled = true;
+      try {
+        if (authMode === 'register') await auth.createUserWithEmailAndPassword(email, password);
+        else await auth.signInWithEmailAndPassword(email, password);
+      } catch (err) {
+        button.disabled = false;
+        const messages = {
+          'auth/email-already-in-use': 'Tên đăng nhập này đã có người dùng.',
+          'auth/invalid-credential': 'Sai tên đăng nhập hoặc mật khẩu.',
+          'auth/user-not-found': 'Sai tên đăng nhập hoặc mật khẩu.',
+          'auth/wrong-password': 'Sai tên đăng nhập hoặc mật khẩu.',
+          'auth/too-many-requests': 'Thử sai quá nhiều lần, đợi một lát nhé.',
+          'auth/network-request-failed': 'Không kết nối được máy chủ. Kiểm tra mạng.'
+        };
+        authError(messages[err.code] || `Không thực hiện được (${err.code || err.message}).`);
+      }
+    }
+
+    async function onUser(user) {
+      if (stopBoard) { stopBoard(); stopBoard = null; }
+      currentUser = null; profile = null; board = null; stats = emptyStats();
+      state.view = 'home'; state.questions = [];
+      if (!user) { authBusy = false; return render(); }
+
+      authBusy = true; render();
+      const username = user.email.split('@')[0];
+      try {
+        const [mine, pub] = await Promise.all([
+          db.collection('users').doc(user.uid).get(),
+          db.collection('players').doc(user.uid).get()
+        ]);
+        const c = pub.exists ? pub.data() : (pendingProfile || { name: username, element: 'fire', skin: 'basic' });
+        profile = { username, name: c.name, element: c.element, skin: c.skin };
+        stats = normalizeStats(mine.exists ? mine.data().stats : {});
+        currentUser = user.uid;
+        pendingProfile = null;
+        if (!mine.exists || !pub.exists) await pushToServer();
+        stopBoard = db.collection('players').orderBy('rp', 'desc').limit(50).onSnapshot(
+          snap => { board = snap.docs.map(d => ({ id: d.id, ...d.data() })); if (state.view === 'home') render(); },
+          () => showToast('Không tải được bảng xếp hạng.', 'error'));
+        authBusy = false;
+        render();
+        showToast(`Chào mừng ${profile.name}!`, 'success');
+      } catch (e) {
+        authBusy = false;
+        await auth.signOut();
+        authError('Không đọc được dữ liệu. Kiểm tra Firestore và Rules đã bật chưa.');
+      }
+    }
+    async function logout() {
+      SoundFX.click();
+      authMode = 'login';
+      await pushToServer();
+      await auth.signOut();
+    }
+    function editCharacter() {
+      SoundFX.click();
+      state.view = 'profile';
+      render();
+    }
+    function saveCharacter(e) {
+      e.preventDefault();
+      const name = e.target.displayName.value.trim();
+      if (name.length < 2) return showToast('Tên nhân vật cần ít nhất 2 ký tự.', 'amber');
+      Object.assign(profile, { name, element: e.target.element.value, skin: e.target.skin.value });
+      saveStats();
+      showToast('Đã lưu nhân vật!', 'success');
+      goHome();
+    }
+
+    function shuffleArray(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function buildQueue(pool, custom = null) {
+      if (custom) return settings.shuffle ? shuffleArray(custom) : [...custom];
+      if (!settings.antiRepeat) return settings.shuffle ? shuffleArray(pool) : [...pool];
+      const unseen = pool.filter(q => !stats.completedIds.includes(q.id));
+      const weak = pool.filter(q => stats.completedIds.includes(q.id) && stats.weakIds.includes(q.id));
+      const done = pool.filter(q => stats.completedIds.includes(q.id) && !stats.weakIds.includes(q.id));
+      const s = arr => settings.shuffle ? shuffleArray(arr) : arr;
+      return [...s(unseen), ...s(weak), ...s(done)];
+    }
+
+    function showToast(msg, type = 'info') {
+      const c = document.getElementById('toast-container');
+      const cls = {
+        success: 'bg-emerald-600/95 border-emerald-400/50 text-white',
+        error: 'bg-rose-600/95 border-rose-400/50 text-white',
+        amber: 'bg-amber-500/95 border-amber-300/50 text-slate-950 font-bold',
+        info: 'bg-slate-800/95 border-slate-600 text-slate-100'
+      }[type] || 'bg-slate-800 border-slate-600 text-white';
+      const el = document.createElement('div');
+      el.className = `px-4 py-2.5 rounded-xl border shadow-xl text-sm animate-pop ${cls}`;
+      el.textContent = msg;
+      c.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .25s'; setTimeout(() => el.remove(), 260); }, 2100);
+    }
+
+    function setSubject(subj) { SoundFX.click(); state.subject = subj; render(); }
+    function toggleSetting(k) { SoundFX.click(); settings[k] = !settings[k]; if (k === 'sound') SoundFX.enabled = settings.sound; render(); }
+    function resetProgress() { SoundFX.click(); if (!confirm('Xoá toàn bộ XP, rank và tiến độ của tài khoản này?')) return; stats = emptyStats(); saveStats(); showToast('Đã đặt lại tiến độ & XP!', 'info'); render(); }
+    function goHome() { SoundFX.click(); state.view = 'home'; render(); }
+
+    function startMode(mode, custom = null, customTitle = null) {
+      if (!currentUser) return render();
+      SoundFX.click();
+      const sObj = DATA[state.subject];
+      let pool = [];
+      if (custom) pool = custom;
+      else if (mode === 'weak') pool = ALL_QS.filter(q => stats.weakIds.includes(q.id));
+      else if (mode === 'all') pool = [...sObj.mcq, ...sObj.tf, ...sObj.short, ...sObj.essay];
+      else if (mode === 'both') pool = [...ALL_QS];
+      else pool = [...(sObj[mode] || [])];
+
+      if (!pool.length) {
+        showToast('Chưa có câu hỏi nào trong mục này!', 'amber');
+        return;
+      }
+
+      const titles = {
+        mcq: `${sObj.name} • Phần I: Trắc nghiệm`,
+        tf: `${sObj.name} • Phần II: Đúng – Sai`,
+        short: `${sObj.name} • Phần III: Trả lời ngắn`,
+        essay: `${sObj.name} • Tự luận (Thẻ ghi nhớ)`,
+        all: `${sObj.name} • Tổng hợp toàn đề`,
+        both: 'Đấu trường tổng hợp Vật Lí + Lịch Sử',
+        weak: 'Ôn lại câu chưa thuộc'
+      };
+
+      state = {
+        ...state,
+        view: 'quiz',
+        mode,
+        modeTitle: customTitle || titles[mode] || 'Ôn tập',
+        questions: buildQueue(pool, custom),
+        currentIndex: 0,
+        streak: 0,
+        maxSessionStreak: 0,
+        sessionXP: 0,
+        sessionRP: 0,
+        fullExam: !custom && (mode === 'all' || mode === 'both'),
+        answers: {},
+        tfDraft: {},
+        essayRevealed: false,
+        essayDraftText: '',
+        locked: false
+      };
+      render();
+    }
+
+    function mark(id, ok) {
+      if (!stats.completedIds.includes(id)) stats.completedIds.push(id);
+      if (ok) stats.weakIds = stats.weakIds.filter(x => x !== id);
+      else if (!stats.weakIds.includes(id)) stats.weakIds.push(id);
+      saveStats();
+      if (ok) addRP(RP_CORRECT);
+    }
+    function addXP(n) { stats.xp += n; state.sessionXP += n; saveStats(); }
+    function bumpStreak(ok) {
+      if (ok) {
+        state.streak++;
+        if (state.streak > state.maxSessionStreak) state.maxSessionStreak = state.streak;
+        if (state.streak > stats.bestStreak) stats.bestStreak = state.streak;
+        saveStats();
+      } else state.streak = 0;
+    }
+
+    function selectMCQ(idx) {
+      if (state.locked) return;
+      const q = state.questions[state.currentIndex];
+      const ok = idx === q.correct;
+      state.answers[q.id] = { isCorrect: ok, userVal: idx, correctVal: q.correct };
+      state.locked = true;
+      mark(q.id, ok); bumpStreak(ok);
+      if (ok) { const b = state.streak >= 3 ? 5 : 0; addXP(10 + b); SoundFX.correct(); if (state.streak >= 3) showToast(`Combo x${state.streak}! +${10 + b} XP 🔥`, 'amber'); }
+      else SoundFX.wrong();
+      render();
+    }
+
+    function selectTF(label, val) {
+      if (state.locked) return;
+      SoundFX.click();
+      state.tfDraft[label] = val;
+      render();
+    }
+
+    function submitTF() {
+      if (state.locked) return;
+      const q = state.questions[state.currentIndex];
+      if (!q.statements.every(s => typeof state.tfDraft[s.label] === 'boolean')) {
+        showToast('Hãy chọn Đúng hoặc Sai cho tất cả các ý!', 'amber'); return;
+      }
+      let right = 0; const subDetails = {};
+      q.statements.forEach(s => {
+        const ok = state.tfDraft[s.label] === s.answer;
+        if (ok) right++;
+        subDetails[s.label] = { user: state.tfDraft[s.label], correct: s.answer, ok };
+      });
+      const allOk = right === q.statements.length;
+      state.answers[q.id] = { isCorrect: allOk, rightCount: right, totalSub: q.statements.length, subDetails };
+      state.locked = true;
+      mark(q.id, allOk); bumpStreak(allOk);
+      addXP(right * 5);
+      if (allOk) { SoundFX.correct(); showToast(`Xuất sắc ${right}/${q.statements.length}! +${right*5} XP`, 'success'); }
+      else { SoundFX.wrong(); showToast(`Đúng ${right}/${q.statements.length} ý! +${right*5} XP`, 'info'); }
+      render();
+    }
+
+    function normalizeNum(s) {
+      return s.trim().replace(',', '.');
+    }
+    function submitShort() {
+      if (state.locked) return;
+      const inp = document.getElementById('short-input');
+      if (!inp) return;
+      const val = normalizeNum(inp.value);
+      if (!val) { showToast('Vui lòng nhập đáp án số!', 'amber'); inp.focus(); return; }
+      const q = state.questions[state.currentIndex];
+      const ok = parseFloat(val) === parseFloat(q.answer) || val === q.answer;
+      state.answers[q.id] = { isCorrect: ok, userVal: inp.value.trim(), correctVal: q.answer };
+      state.locked = true;
+      mark(q.id, ok); bumpStreak(ok);
+      if (ok) { addXP(15); SoundFX.correct(); showToast('Chính xác! +15 XP', 'success'); }
+      else { SoundFX.wrong(); showToast(settings.instantFeedback ? `Chưa đúng! Đáp án: ${q.answer.replace('.', ',')}` : 'Đã ghi nhận câu trả lời', settings.instantFeedback ? 'error' : 'info'); }
+      render();
+    }
+
+    function revealEssay() {
+      SoundFX.click();
+      const box = document.getElementById('essay-draft');
+      if (box) state.essayDraftText = box.value;
+      state.essayRevealed = true;
+      render();
+    }
+    function gradeEssay(ok) {
+      const q = state.questions[state.currentIndex];
+      state.answers[q.id] = { isCorrect: ok, userVal: ok ? 'Đã nhớ' : 'Cần ôn lại', correctVal: 'Tự đánh giá' };
+      state.locked = true;
+      mark(q.id, ok); bumpStreak(ok);
+      if (ok) { addXP(15); SoundFX.correct(); showToast('Tuyệt vời! +15 XP', 'success'); }
+      else { SoundFX.click(); showToast('Đã lưu vào mục Cần ôn lại', 'info'); }
+      nextQuestion();
+    }
+
+    function nextQuestion() {
+      SoundFX.click();
+      if (state.currentIndex < state.questions.length - 1) {
+        state.currentIndex++; state.tfDraft = {}; state.essayRevealed = false; state.essayDraftText = ''; state.locked = false;
+        render();
+      } else { state.view = 'results'; if (state.fullExam) addRP(RP_FULL_EXAM); SoundFX.finish(); render(); }
+    }
+
+    function retryMissed() {
+      const missed = state.questions.filter(q => state.answers[q.id] && !state.answers[q.id].isCorrect);
+      startMode(state.mode, missed.length ? missed : null, 'Làm lại câu sai');
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (state.view !== 'quiz') return;
+      const q = state.questions[state.currentIndex];
+      if (!q) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') {
+        if (e.key === 'Enter' && q.type === 'short' && tag === 'INPUT') {
+          e.preventDefault();
+          if (!state.locked) submitShort(); else nextQuestion();
+        }
+        return;
+      }
+      if (q.type === 'mcq' && !state.locked) {
+        const map = { '1':0,'2':1,'3':2,'4':3,'a':0,'b':1,'c':2,'d':3,'A':0,'B':1,'C':2,'D':3 };
+        if (e.key in map && map[e.key] < q.options.length) { e.preventDefault(); selectMCQ(map[e.key]); }
+      } else if (e.key === 'Enter' && state.locked) { e.preventDefault(); nextQuestion(); }
+    });
+
+    // =========================================================================
+    // 5. RENDERING
+    // =========================================================================
+    function render() {
+      const app = document.getElementById('app');
+      if (authBusy) app.innerHTML = '<p class="m-auto text-slate-400 font-semibold">Đang kết nối…</p>';
+      else if (!currentUser) app.innerHTML = renderAuth();
+      else if (state.view === 'profile') app.innerHTML = renderProfile();
+      else if (state.view === 'home') app.innerHTML = renderHome();
+      else if (state.view === 'quiz') {
+        app.innerHTML = renderQuiz();
+        if (state.questions[state.currentIndex]?.type === 'short' && !state.locked) {
+          const inp = document.getElementById('short-input'); if (inp) inp.focus();
+        }
+      } else app.innerHTML = renderResults();
+    }
+
+    const MASCOT = `
+      <svg viewBox="0 0 120 100" class="mascot w-full h-full" aria-hidden="true">
+        <path d="M60 10 C66 20 108 34 108 66 C108 88 86 94 60 94 C34 94 12 88 12 66 C12 34 54 20 60 10Z" fill="#fff4dc" stroke="#e8b978" stroke-width="3"/>
+        <path d="M60 13 Q55 28 42 36 M60 13 Q62 28 60 39 M60 13 Q66 28 79 36" fill="none" stroke="#e8b978" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="43" cy="62" r="5" fill="#3b2416"/><circle cx="77" cy="62" r="5" fill="#3b2416"/>
+        <circle cx="33" cy="73" r="6" fill="#fda4af" opacity="0.7"/><circle cx="87" cy="73" r="6" fill="#fda4af" opacity="0.7"/>
+        <path d="M52 71 Q60 80 68 71" fill="none" stroke="#3b2416" stroke-width="3" stroke-linecap="round"/>
+      </svg>`;
+
+    function characterPicker(c) {
+      const card = 'flex flex-col items-center gap-1 p-2 rounded-xl border border-white/10 bg-black/20 text-xs font-bold text-slate-300 peer-checked:border-orange-400 peer-checked:bg-orange-500/15 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-amber-300';
+      const group = (name, title, items, selected, art) => `
+        <fieldset><legend class="text-sm font-semibold text-slate-300 mb-1.5">${title}</legend>
+          <div class="grid grid-cols-3 gap-2">${Object.entries(items).map(([k, v]) => `
+            <label class="cursor-pointer">
+              <input type="radio" name="${name}" value="${k}" class="peer sr-only" ${k === selected ? 'checked' : ''}>
+              <span class="${card}">${art(k, v)}${v.label}</span>
+            </label>`).join('')}
+          </div></fieldset>`;
+      return `<div class="space-y-3" onchange="updatePreview(this)">
+        <div data-preview class="w-32 h-32 mx-auto">${bunSVG(c)}</div>
+        ${group('element', 'Chọn hệ', ELEMENTS, elementOf(c), (k, v) => `<span class="text-2xl">${v.icon}</span>`)}
+        ${group('skin', 'Chọn skin', SKINS, skinOf(c), k => `<span class="block w-14 h-14">${bunSVG({ element: 'ice', skin: k })}</span>`)}
+      </div>`;
+    }
+    function updatePreview(box) {
+      const pick = n => box.querySelector(`input[name="${n}"]:checked`)?.value;
+      box.querySelector('[data-preview]').innerHTML = bunSVG({ element: pick('element'), skin: pick('skin') });
+    }
+
+    function textField(name, label, type, extra = '') {
+      return `<label class="block space-y-1.5"><span class="text-sm font-semibold text-slate-300">${label}</span>
+        <input name="${name}" type="${type}" class="field" required ${extra}></label>`;
+    }
+
+    function renderAuth() {
+      if (!configured || !auth) return `
+        <div class="m-auto max-w-md glass-card rounded-3xl p-6 text-center space-y-3">
+          <div class="w-24 h-20 mx-auto">${MASCOT}</div>
+          <h1 class="text-xl font-black text-white">${configured ? 'Không tải được Firebase' : 'Web chưa kết nối máy chủ'}</h1>
+          <p class="text-sm text-slate-400">${configured ? 'Kiểm tra mạng rồi tải lại trang.' : 'Chủ web cần dán cấu hình vào FIREBASE_CONFIG ở đầu file index.html.'}</p>
+        </div>`;
+      const reg = authMode === 'register';
+      const tab = (m, t) => `<button type="button" onclick="setAuthMode('${m}')" class="py-2.5 rounded-xl text-sm font-bold transition ${authMode === m ? 'btn-bun' : 'text-slate-400 hover:text-white'}">${t}</button>`;
+      return `
+        <div class="animate-fadeIn flex-1 flex items-center justify-center">
+          <div class="w-full max-w-md space-y-5">
+            <div class="text-center space-y-2">
+              <div class="w-28 h-24 mx-auto">${MASCOT}</div>
+              <h1 class="text-3xl sm:text-4xl font-black text-white">Bánh Bao <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 to-orange-400">Dcap</span></h1>
+              <p class="text-slate-400 text-sm">Đăng nhập để vào ôn Vật Lí 10 và Lịch Sử 10</p>
+            </div>
+            <div class="glass-card rounded-3xl p-5 sm:p-7 space-y-4">
+              <div class="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-black/30">${tab('login', 'Đăng nhập')}${tab('register', 'Tạo tài khoản')}</div>
+              <form onsubmit="submitAuth(event)" class="space-y-3.5" novalidate>
+                ${textField('username', 'Tên đăng nhập', 'text', 'maxlength="20" autocomplete="username" autocapitalize="none"')}
+                ${textField('password', 'Mật khẩu', 'password', `autocomplete="${reg ? 'new-password' : 'current-password'}"`)}
+                ${reg ? textField('confirm', 'Nhập lại mật khẩu', 'password', 'autocomplete="new-password"') : ''}
+                ${reg ? textField('displayName', 'Tên nhân vật', 'text', 'maxlength="20" placeholder="VD: Bánh Bao Thần Tốc"') : ''}
+                ${reg ? characterPicker({}) : ''}
+                <p id="auth-error" role="alert" class="text-sm font-semibold text-rose-400 min-h-[1.25rem]"></p>
+                <button type="submit" class="btn-bun w-full py-3.5 rounded-2xl font-extrabold shadow-lg transition">${reg ? 'Tạo tài khoản & vào học' : 'Vào học ngay'}</button>
+              </form>
+              <p class="text-xs text-slate-500 text-center">Dùng được trên mọi máy. Nên đặt biệt danh, đừng dùng họ tên thật.</p>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderProfile() {
+      const me = profile;
+      return `
+        <div class="animate-fadeIn flex-1 flex items-center justify-center">
+          <form onsubmit="saveCharacter(event)" class="glass-card rounded-3xl p-6 w-full max-w-md space-y-4" novalidate>
+            <h2 class="text-xl font-black text-white">Chỉnh sửa nhân vật</h2>
+            ${textField('displayName', 'Tên nhân vật', 'text', `maxlength="20" value="${esc(me.name)}"`)}
+            ${characterPicker(me)}
+            <div class="flex gap-2 justify-end">
+              <button type="button" onclick="goHome()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">Đóng</button>
+              <button type="submit" class="btn-bun px-6 py-2.5 rounded-xl font-extrabold">Lưu</button>
+            </div>
+          </form>
+        </div>`;
+    }
+
+    function renderLeaderboard() {
+      if (!board) return '<section class="glass-card rounded-2xl p-5 text-sm text-slate-400">Đang tải bảng xếp hạng…</section>';
+      const rows = board.map(a => ({ name: String(a.name), element: a.element, skin: a.skin, xp: Number(a.xp) || 0, rp: Number(a.rp) || 0, me: a.id === currentUser }))
+        .sort((a, b) => b.rp - a.rp || b.xp - a.xp);
+      const myRank = rows.findIndex(r => r.me) + 1;
+      return `
+        <section class="glass-card rounded-2xl p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 class="text-lg font-black text-white">🏆 Bảng xếp hạng</h2>
+            <span class="text-xs font-bold text-amber-300">${myRank ? `Hạng của bạn: #${myRank}/${rows.length}` : 'Bạn đang ngoài top 50'}</span>
+          </div>
+          <ol class="space-y-1.5">${rows.map((r, i) => `
+            <li class="flex items-center gap-3 px-3 py-2 rounded-xl ${r.me ? 'bg-amber-400/20 border border-amber-300/50' : 'bg-black/20'}">
+              <span class="w-8 text-center font-black text-slate-300">${['🥇','🥈','🥉'][i] || '#' + (i + 1)}</span>
+              <span class="w-9 h-9 shrink-0">${bunSVG(r)}</span>
+              <span class="flex-1 min-w-0"><span class="block truncate text-sm font-semibold">${esc(r.name)}</span><span class="block text-xs font-bold" style="color:${rankOf(r.rp).color}">${rankOf(r.rp).full}</span></span>
+              <span class="w-7 h-8 shrink-0">${rankBadge(r.rp)}</span>
+              <span class="text-right"><span class="block text-sm font-black text-white">${r.rp} RP</span><span class="block text-xs text-amber-300">${r.xp} XP</span></span>
+            </li>`).join('')}
+          </ol>
+        </section>`;
+    }
+
+    function renderHome() {
+      const me = profile;
+      const sObj = DATA[state.subject];
+      const totalAll = ALL_QS.length;
+      const doneAll = stats.completedIds.length;
+      const pctAll = Math.round((doneAll / totalAll) * 100);
+      const isVL = state.subject === 'physics';
+
+      const unitList = [
+        { id:'mcq', badge:'PHẦN I', title:'Trắc nghiệm nhiều lựa chọn', count:sObj.mcq.length, desc:'Chọn 1 đáp án đúng (hỗ trợ phím tắt 1–4 / A–D).' },
+        { id:'tf', badge:'PHẦN II', title:'Trắc nghiệm Đúng – Sai', count:sObj.tf.length, desc: isVL ? 'Có sơ đồ đồ thị SVG trực quan.' : 'Kèm đầy đủ đoạn tư liệu lịch sử gốc.' },
+        ...(sObj.short.length ? [{ id:'short', badge:'PHẦN III', title:'Trắc nghiệm trả lời ngắn', count:sObj.short.length, desc:'Điền đáp án số và kiểm tra tức thì.' }] : []),
+        { id:'essay', badge:'TỰ LUẬN', title:'Thẻ ghi nhớ (Flashcard)', count:sObj.essay.length, desc:'Tự gõ nháp, mở gợi ý chuẩn và tự đánh giá.' }
+      ];
+
+      return `
+        <div class="animate-fadeIn space-y-5">
+          <!-- Account bar -->
+          <nav class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+              <button onclick="editCharacter()" aria-label="Chỉnh sửa nhân vật" class="w-14 h-14 p-1 rounded-2xl bg-orange-500/15 border border-orange-400/40">${bunSVG(me)}</button>
+              <div>
+                <div class="font-extrabold text-white leading-tight">${esc(me.name)}</div>
+                <div class="text-xs text-slate-400">@${esc(me.username)} • ${ELEMENTS[elementOf(me)].label}</div>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="editCharacter()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">🎨 Nhân vật &amp; skin</button>
+              <button onclick="toggleSetting('sound')" aria-label="Bật hoặc tắt âm thanh" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">${settings.sound ? '🔊' : '🔇'}</button>
+              <button onclick="resetProgress()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-rose-600/30 text-slate-300 text-xs font-bold">Đặt lại</button>
+              <button onclick="logout()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">Đăng xuất</button>
+            </div>
+          </nav>
+
+          <!-- Header -->
+          <header class="glass-card rounded-3xl p-5 sm:p-7 flex items-center justify-between gap-4">
+            <div class="space-y-3">
+              <div class="text-orange-300 text-xs font-extrabold tracking-wide">ÔN TẬP CUỐI HỌC KÌ I</div>
+              <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-white">
+                Bánh Bao <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 to-orange-400">Dcap</span>
+              </h1>
+              <p class="text-slate-400 text-sm">Đấu trường Vật Lí 10 &amp; Lịch Sử 10, ưu tiên câu bạn chưa làm.</p>
+              <div class="flex flex-wrap gap-2">
+                <span class="px-3 py-1.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-black">⚡ ${stats.xp} XP</span>
+                <span class="px-3 py-1.5 rounded-full bg-orange-500/15 border border-orange-400/30 text-orange-300 text-xs font-black">🔥 Chuỗi ${stats.bestStreak}</span>
+                <span class="px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-black">🎯 ${doneAll}/${totalAll} câu (${pctAll}%)</span>
+              </div>
+            </div>
+            <div class="mascot hidden sm:block w-40 h-40 shrink-0">${bunSVG(me)}</div>
+          </header>
+
+          ${renderRankCard()}
+
+          <!-- Subject Switcher -->
+          <div class="grid grid-cols-2 gap-3">
+            <button onclick="setSubject('physics')" class="p-4 rounded-2xl border-2 text-left transition ${isVL ? 'bg-sky-500/15 border-sky-400 text-white shadow-lg shadow-sky-500/10' : 'glass-card border-transparent text-slate-400 hover:text-white'}">
+              <div class="text-xs font-extrabold text-sky-400">⚛️ VẬT LÍ 10</div>
+              <div class="text-base sm:text-lg font-black mt-0.5">${ALL_VL.length} câu hỏi đầy đủ</div>
+            </button>
+            <button onclick="setSubject('history')" class="p-4 rounded-2xl border-2 text-left transition ${!isVL ? 'bg-amber-500/15 border-amber-400 text-white shadow-lg shadow-amber-500/10' : 'glass-card border-transparent text-slate-400 hover:text-white'}">
+              <div class="text-xs font-extrabold text-amber-400">📜 LỊCH SỬ 10</div>
+              <div class="text-base sm:text-lg font-black mt-0.5">${ALL_LS.length} câu hỏi đầy đủ</div>
+            </button>
+          </div>
+
+          <!-- Controls -->
+          <section class="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="toggleSetting('antiRepeat')" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition ${settings.antiRepeat ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200' : 'bg-slate-800 border-slate-700 text-slate-400'}">
+                ${settings.antiRepeat ? '✓' : '○'} Chống lặp câu
+              </button>
+              <button onclick="toggleSetting('shuffle')" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition ${settings.shuffle ? 'bg-indigo-500/20 border-indigo-400 text-indigo-200' : 'bg-slate-800 border-slate-700 text-slate-400'}">
+                ${settings.shuffle ? '✓' : '○'} Xáo trộn
+              </button>
+              <button onclick="toggleSetting('instantFeedback')" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition ${settings.instantFeedback ? 'bg-violet-500/20 border-violet-400 text-violet-200' : 'bg-slate-800 border-slate-700 text-slate-400'}">
+                ${settings.instantFeedback ? '✓' : '○'} Hiện đáp án ngay
+              </button>
+            </div>
+            <button onclick="startMode('weak')" class="px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 text-xs font-extrabold transition">
+              ↺ Làm lại câu chưa thuộc (${stats.weakIds.length})
+            </button>
+          </section>
+
+          <!-- Unit Cards -->
+          <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${unitList.map(u => {
+              const pool = sObj[u.id];
+              const done = pool.filter(q => stats.completedIds.includes(q.id)).length;
+              const pct = Math.round((done / pool.length) * 100);
+              return `
+                <button onclick="startMode('${u.id}')" class="text-left glass-card rounded-2xl p-5 hover:border-indigo-400/60 hover:bg-indigo-950/20 transition group">
+                  <div class="flex items-start justify-between gap-3">
+                    <div class="flex-1 space-y-1.5">
+                      <div class="flex items-center gap-2">
+                        <span class="px-2.5 py-0.5 rounded-md ${isVL ? 'bg-sky-500/20 text-sky-300' : 'bg-amber-500/20 text-amber-300'} text-xs font-extrabold">${u.badge}</span>
+                        <span class="text-xs text-slate-400 font-semibold">Đã làm: ${done}/${pool.length}</span>
+                      </div>
+                      <h2 class="text-lg font-bold text-white group-hover:text-indigo-300 transition">${u.title}</h2>
+                      <p class="text-sm text-slate-400">${u.desc}</p>
+                      <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-2">
+                        <div class="h-full bg-gradient-to-r ${isVL ? 'from-sky-400 to-indigo-500' : 'from-amber-400 to-rose-500'}" style="width:${pct}%"></div>
+                      </div>
+                    </div>
+                    <span class="text-2xl font-black px-3 py-1 rounded-xl border ${isVL ? 'text-sky-300 bg-sky-500/10 border-sky-400/20' : 'text-amber-300 bg-amber-500/10 border-amber-400/20'}">${u.count}</span>
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </section>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button onclick="startMode('all')" class="py-3.5 rounded-2xl bg-gradient-to-r ${isVL ? 'from-sky-600 to-indigo-600' : 'from-amber-500 to-orange-600'} text-white font-extrabold shadow-lg transition hover:-translate-y-0.5">
+              ⚔️ Tổng hợp riêng môn ${sObj.name}
+            </button>
+            <button onclick="startMode('both')" class="py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-extrabold transition hover:-translate-y-0.5">
+              🏆 Đấu trường cả 2 môn (${totalAll} câu)
+            </button>
+          </div>
+
+          ${renderLeaderboard()}
+        </div>
+      `;
+    }
+
+    function renderQuiz() {
+      const q = state.questions[state.currentIndex];
+      const total = state.questions.length;
+      const pct = Math.round(((state.currentIndex + (state.locked ? 1 : 0)) / total) * 100);
+      const ans = state.answers[q.id];
+
+      return `
+        <div class="animate-fadeIn flex flex-col flex-1 space-y-5">
+          <div class="glass-card rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <button onclick="goHome()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-semibold transition">← Trang chủ</button>
+              <span class="hidden sm:inline text-sm font-bold text-slate-200 truncate max-w-[260px]">${state.modeTitle}</span>
+            </div>
+            <div class="flex items-center gap-2 text-xs sm:text-sm font-bold">
+              <span class="px-3 py-1 rounded-xl bg-slate-800 border border-slate-700">Câu ${state.currentIndex + 1}/${total}</span>
+              <span class="px-3 py-1 rounded-xl bg-orange-500/15 border border-orange-400/30 text-orange-400">🔥 ${state.streak}</span>
+              <span class="px-3 py-1 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-400">+${state.sessionXP} XP</span>
+              <span class="px-3 py-1 rounded-xl bg-sky-500/15 border border-sky-400/30 text-sky-300">+${state.sessionRP} RP</span>
+            </div>
+          </div>
+
+          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+            <div class="h-full bg-gradient-to-r from-sky-400 via-indigo-500 to-amber-400 transition-all duration-300" style="width:${pct}%"></div>
+          </div>
+
+          <div class="glass-card rounded-3xl p-5 sm:p-8 shadow-2xl flex-1 flex flex-col justify-between animate-pop">
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <span class="px-3 py-1 rounded-full text-xs font-extrabold uppercase bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">${q.part}</span>
+                ${q.type === 'mcq' ? '<span class="text-xs text-slate-500 hidden sm:inline">Phím tắt: 1–4 / A–D</span>' : ''}
+              </div>
+
+              <h2 class="text-lg sm:text-xl font-bold text-white leading-relaxed mb-3">${q.question}</h2>
+              ${q.passage ? `<div class="p-4 rounded-2xl bg-slate-900/90 border border-amber-500/30 text-sm text-slate-200 italic leading-relaxed mb-4">${q.passage}</div>` : ''}
+              ${q.diagram === 'graph' ? getPhysicsGraphSVG() : ''}
+              ${q.diagram === 'ball' ? getHangingBallSVG() : ''}
+
+              <div class="mt-4">
+                ${q.type === 'mcq' ? renderMCQBody(q, ans) : ''}
+                ${q.type === 'tf' ? renderTFBody(q, ans) : ''}
+                ${q.type === 'short' ? renderShortBody(q, ans) : ''}
+                ${q.type === 'essay' ? renderEssayBody(q) : ''}
+              </div>
+
+              ${q.type === 'mcq' && state.locked && settings.instantFeedback && q.note ? `
+                <div class="mt-4 p-3 rounded-xl bg-sky-500/10 border border-sky-400/30 text-xs sm:text-sm text-sky-200">
+                  💡 <strong>Giải thích:</strong> ${q.note}
+                </div>
+              ` : ''}
+            </div>
+
+            ${q.type !== 'essay' ? `
+              <div class="mt-8 pt-4 border-t border-slate-800 flex items-center justify-between gap-3">
+                <div class="text-sm font-semibold">
+                  ${state.locked && settings.instantFeedback
+                    ? (ans?.isCorrect ? '<span class="text-emerald-400">✓ Chính xác!</span>' : `<span class="text-rose-400">✕ Chưa chính xác. ${q.type === 'short' ? 'Đáp án đúng: ' + q.answer.replace('.', ',') : ''}</span>`)
+                    : '<span class="text-slate-500">Chọn hoặc nhập câu trả lời của bạn</span>'}
+                </div>
+                <div class="flex items-center gap-2">
+                  ${q.type === 'tf' && !state.locked ? `<button onclick="submitTF()" class="px-6 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold shadow-lg transition">Kiểm tra</button>` : ''}
+                  ${q.type === 'short' && !state.locked ? `<button onclick="submitShort()" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow-lg transition">Kiểm tra</button>` : ''}
+                  ${state.locked ? `<button onclick="nextQuestion()" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold shadow-lg transition">${state.currentIndex === total - 1 ? 'Xem kết quả' : 'Câu tiếp theo →'}</button>` : ''}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMCQBody(q, ans) {
+      const letters = ['A','B','C','D'];
+      return `<div class="grid grid-cols-1 gap-3">${q.options.map((opt, idx) => {
+        let cls = 'bg-slate-800/70 border-slate-700/80 text-slate-100';
+        if (state.locked && settings.instantFeedback) {
+          if (idx === q.correct) cls = 'bg-emerald-500/20 border-emerald-400 text-emerald-100';
+          else if (ans?.userVal === idx) cls = 'bg-rose-500/20 border-rose-400 text-rose-100 animate-shake';
+          else cls = 'bg-slate-900/50 border-slate-800 text-slate-500 opacity-70';
+        }
+        return `<button onclick="selectMCQ(${idx})" ${state.locked ? 'disabled' : ''} class="option-btn w-full text-left p-4 rounded-2xl border-2 flex items-start gap-3.5 ${cls}">
+          <span class="w-8 h-8 rounded-lg flex items-center justify-center font-black text-sm shrink-0 ${
+            state.locked && settings.instantFeedback && idx === q.correct ? 'bg-emerald-500 text-slate-950'
+              : state.locked && settings.instantFeedback && ans?.userVal === idx ? 'bg-rose-500 text-white' : 'bg-slate-700 text-slate-200'
+          }">${letters[idx]}</span>
+          <span class="text-sm sm:text-base font-medium pt-0.5">${opt}</span>
+        </button>`;
+      }).join('')}</div>`;
+    }
+
+    function renderTFBody(q, ans) {
+      return `<div class="space-y-3">${q.statements.map(s => {
+        const chosen = state.tfDraft[s.label];
+        const sub = ans?.subDetails?.[s.label];
+        const border = (state.locked && settings.instantFeedback && sub)
+          ? (sub.ok ? 'border-emerald-500/70 bg-emerald-500/10' : 'border-rose-500/70 bg-rose-500/10')
+          : 'border-slate-700/80 bg-slate-800/50';
+        return `<div class="p-4 rounded-2xl border ${border} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="text-sm sm:text-base text-slate-100 flex-1">
+            <span class="font-extrabold text-violet-400 mr-1.5">${s.label})</span>${s.text}
+            ${state.locked && settings.instantFeedback && sub ? `<div class="text-xs mt-1 font-bold ${sub.ok ? 'text-emerald-400' : 'text-rose-400'}">${sub.ok ? '✓ Chính xác' : '✕ Sai'} — Đáp án đúng: ${s.answer ? 'Đúng' : 'Sai'}</div>` : ''}
+          </div>
+          <div class="flex gap-2 shrink-0">
+            <button onclick="selectTF('${s.label}', true)" ${state.locked ? 'disabled' : ''} class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border ${chosen === true ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-900/70 text-slate-300 border-slate-700'}">Đúng</button>
+            <button onclick="selectTF('${s.label}', false)" ${state.locked ? 'disabled' : ''} class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border ${chosen === false ? 'bg-rose-500 text-white border-rose-400' : 'bg-slate-900/70 text-slate-300 border-slate-700'}">Sai</button>
+          </div>
+        </div>`;
+      }).join('')}</div>`;
+    }
+
+    function renderShortBody(q, ans) {
+      return `<div class="max-w-md space-y-2">
+        <label class="block text-sm font-semibold text-slate-300">Nhập đáp án số (dùng dấu chấm hoặc phẩy đều được):</label>
+        <input id="short-input" type="text" inputmode="decimal" ${state.locked ? 'disabled' : ''} value="${ans ? esc(ans.userVal) : ''}" placeholder="Ví dụ: 3,5 hoặc 24"
+          class="w-full px-5 py-4 rounded-2xl bg-slate-900 border-2 ${state.locked && settings.instantFeedback ? (ans?.isCorrect ? 'border-emerald-400 text-emerald-300' : 'border-rose-400 text-rose-300') : 'border-slate-700 focus:border-indigo-400 text-white'} text-xl font-black outline-none" />
+      </div>`;
+    }
+
+    function renderEssayBody(q) {
+      return `<div class="space-y-4">
+        <textarea id="essay-draft" rows="4" placeholder="Gõ nháp câu trả lời tại đây (không bắt buộc)..." class="w-full p-4 rounded-2xl bg-slate-900/90 border border-slate-700 focus:border-amber-400 text-slate-100 text-sm sm:text-base outline-none resize-y">${esc(state.essayDraftText)}</textarea>
+        ${!state.essayRevealed ? `<button onclick="revealEssay()" class="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold shadow-lg transition">💡 Xem gợi ý đáp án</button>` : `
+          <div class="p-5 rounded-2xl bg-amber-500/10 border border-amber-400/40 space-y-2 animate-fadeIn">
+            <div class="text-xs font-extrabold uppercase text-amber-400">Gợi ý trả lời chuẩn</div>
+            ${q.suggestion.map(line => `<p class="text-sm sm:text-base text-slate-200 leading-relaxed">${line}</p>`).join('')}
+          </div>
+          <div class="flex flex-wrap gap-3 pt-2">
+            <button onclick="gradeEssay(true)" class="flex-1 min-w-[150px] py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">✓ Đã nhớ (+15 XP)</button>
+            <button onclick="gradeEssay(false)" class="flex-1 min-w-[150px] py-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold">↺ Cần ôn lại</button>
+          </div>
+        `}
+      </div>`;
+    }
+
+    function renderResults() {
+      const total = state.questions.length;
+      const ok = state.questions.filter(q => state.answers[q.id]?.isCorrect).length;
+      const acc = total ? Math.round((ok / total) * 100) : 0;
+      const missed = state.questions.filter(q => !state.answers[q.id]?.isCorrect);
+
+      return `<div class="animate-fadeIn space-y-6">
+        <div class="glass-card rounded-3xl p-6 sm:p-10 text-center space-y-4">
+          <div class="text-5xl">${acc >= 80 ? '🏆' : acc >= 50 ? '🎯' : '💪'}</div>
+          <h1 class="text-2xl sm:text-4xl font-black text-white">Hoàn thành phiên ôn tập!</h1>
+          <p class="text-slate-400">${state.modeTitle}</p>
+          <div class="flex items-center justify-center gap-3">
+            <div class="w-14 h-14">${rankBadge(stats.rp)}</div>
+            <div class="text-left">
+              <div class="font-black text-lg" style="color:${rankOf(stats.rp).color}">${rankOf(stats.rp).full}</div>
+              <div class="text-sm font-bold text-sky-300">+${state.sessionRP} RP • Tổng ${stats.rp} RP</div>
+              ${state.fullExam ? `<div class="text-xs text-emerald-400">Đã gồm +${RP_FULL_EXAM} RP làm hết đề</div>` : ''}
+            </div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 max-w-2xl mx-auto">
+            <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-800"><div class="text-xs text-slate-400">Điểm số</div><div class="text-2xl font-black text-emerald-400">${ok}/${total}</div></div>
+            <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-800"><div class="text-xs text-slate-400">Độ chính xác</div><div class="text-2xl font-black text-indigo-400">${acc}%</div></div>
+            <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-800"><div class="text-xs text-slate-400">XP nhận được</div><div class="text-2xl font-black text-amber-400">+${state.sessionXP}</div></div>
+            <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-800"><div class="text-xs text-slate-400">Chuỗi cao nhất</div><div class="text-2xl font-black text-orange-400">🔥 ${state.maxSessionStreak}</div></div>
+          </div>
+          <div class="flex flex-wrap justify-center gap-3 pt-4">
+            ${missed.length ? `<button onclick="retryMissed()" class="px-6 py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold">↺ Làm lại ${missed.length} câu sai</button>` : ''}
+            <button onclick="startMode('${state.mode}')" class="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold">Chơi lại</button>
+            <button onclick="goHome()" class="px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">Về trang chủ</button>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    if (auth) auth.onAuthStateChanged(onUser);
+    else { authBusy = false; render(); }
+  </script>
+</body>
+</html>
