@@ -418,6 +418,29 @@
          <path d="M20 43 Q60 28 100 43" fill="none" stroke="${color}" stroke-width="5"/>
          <text x="60" y="94" font-size="12" font-weight="900" text-anchor="middle" fill="#fff" font-family="Arial">${no}</text>
          <circle cx="14" cy="87" r="11" fill="#fff" stroke="#0f172a" stroke-width="2"/><path d="M14 82 l5 3.5 -2 5.5 -6 0 -2 -5.5Z" fill="#0f172a"/>` });
+    // Hệ bổ sung: [mã, biểu tượng, tên, màu bánh, màu viền]
+    [['light', '✨', 'Hệ Ánh Sáng', '#fef9c3', '#eab308'], ['dark', '🌑', 'Hệ Bóng Tối', '#a5a0c8', '#312e81'],
+     ['poison', '☠️', 'Hệ Độc', '#d9f99d', '#7e22ce'], ['nature', '🌿', 'Hệ Mộc', '#bbf7d0', '#166534'],
+     ['metal', '⚙️', 'Hệ Kim', '#e2e8f0', '#475569'], ['cosmos', '🪐', 'Hệ Vũ Trụ', '#ddd6fe', '#6d28d9']]
+      .forEach(([key, icon, label, body, line]) => ELEMENTS[key] = { icon, label, body, line });
+    // Trang phục đá bóng: [mã, tên, số áo, màu chính, màu phụ, kiểu áo]
+    [['kit_do', 'Chiến Binh Đỏ', 8, '#b91c1c', '#facc15', 'plain'], ['kit_soc', 'Sọc Đại Dương', 4, '#1d4ed8', '#ffffff', 'stripes'],
+     ['kit_ngang', 'Sọc Ngang Rừng Xanh', 6, '#15803d', '#ffffff', 'hoops'], ['kit_cheo', 'Dải Chéo Hoàng Hôn', 17, '#ea580c', '#4c1d95', 'sash'],
+     ['kit_nua', 'Nửa Đỏ Nửa Xanh', 19, '#dc2626', '#1e40af', 'half'], ['kit_den', 'Hắc Long', 23, '#0f172a', '#f59e0b', 'sash'],
+     ['kit_vang', 'Cúp Vàng', 30, '#ca8a04', '#fef08a', 'stripes'], ['kit_hong', 'Bão Hồng', 77, '#db2777', '#22d3ee', 'hoops']]
+      .forEach(([key, label, no, main, sub, style]) => {
+        const deco = {
+          plain: `<path d="M48 84 L60 90 L72 84" fill="none" stroke="${sub}" stroke-width="3"/>`,
+          stripes: `<path d="M34 84 V93 M47 87 V95 M73 87 V95 M86 84 V93" stroke="${sub}" stroke-width="5"/>`,
+          hoops: `<path d="M24 84 Q60 94 96 84" fill="none" stroke="${sub}" stroke-width="3.5"/>`,
+          sash: `<path d="M30 81 L46 85 L76 95 L60 95Z" fill="${sub}"/>`,
+          half: `<path d="M60 86 Q80 86 105 76 C100 91 82 95 60 95Z" fill="${sub}"/>`
+        }[style];
+        SKINS[key] = { label, art:
+          `<path d="M15 76 L34 82 Q60 90 86 82 L105 76 C100 91 82 95 60 95 C38 95 20 91 15 76Z" fill="${main}"/>${deco}
+           <circle cx="60" cy="89" r="6.500" fill="#fff"/><text x="60" y="92" font-size="9" font-weight="900" text-anchor="middle" fill="#0f172a" font-family="Arial">${no}</text>
+           <ellipse cx="44" cy="96" rx="10" ry="4" fill="${sub}" stroke="#0f172a" stroke-width="1.5"/><ellipse cx="76" cy="96" rx="10" ry="4" fill="${sub}" stroke="#0f172a" stroke-width="1.5"/>` };
+      });
     // Tài khoản cũ chưa chọn hệ hoặc skin sẽ dùng mặc định
     const elementOf = c => Object.hasOwn(ELEMENTS, c?.element) ? c.element : 'fire';
     const skinOf = c => Object.hasOwn(SKINS, c?.skin) ? c.skin : 'basic';
@@ -1500,60 +1523,6 @@
 
     if (auth) auth.onAuthStateChanged(onUser);
     else { authBusy = false; render(); }
-    const ELEMENTS = {
-      fire:    { icon: '🔥', label: 'Hệ Lửa', body: '#fdba74', line: '#dc2626' },
-      ice:     { icon: '❄️', label: 'Hệ Băng', body: '#cffafe', line: '#0891b2' },
-      thunder: { icon: '⚡', label: 'Hệ Sét', body: '#fde68a', line: '#7c3aed' },
-      water:   { icon: '💧', label: 'Hệ Nước', body: '#bfdbfe', line: '#1d4ed8' },
-      wind:    { icon: '🌪️', label: 'Hệ Gió', body: '#d1fae5', line: '#059669' },
-      earth:   { icon: '🪨', label: 'Hệ Đất', body: '#d6b48c', line: '#78350f' },
-      shadow:  { icon: '🌑', label: 'Hệ Bóng Tối', body: '#475569', line: '#0f172a' },
-      light:   { icon: '✨', label: 'Hệ Ánh Sáng', body: '#fef9c3', line: '#d97706' },
-      nature:  { icon: '🌿', label: 'Hệ Mộc', body: '#bbf7d0', line: '#15803d' },
-      galaxy:  { icon: '🌌', label: 'Hệ Tinh Tú', body: '#c7d2fe', line: '#4338ca' },
-      lava:    { icon: '🌋', label: 'Hệ Dung Nham', body: '#fca5a5', line: '#7f1d1d' },
-      sakura:  { icon: '🌸', label: 'Hệ Anh Đào', body: '#fce7f3', line: '#db2777' }
-    };
-    const SKINS = {
-      basic:  { label: 'Cơ bản', art: '' },
-      ninja:  { label: 'Ninja', art: '<path d="M16 46 Q60 34 104 46 L104 56 Q60 45 16 56Z" fill="#1e293b"/><path d="M102 48 L118 40 L112 52 L119 62 L102 55Z" fill="#1e293b"/><rect x="50" y="41" width="20" height="8" rx="2" fill="#cbd5e1"/>' },
-      wizard: { label: 'Pháp sư', art: '<path d="M62 -18 L88 36 L34 36Z" fill="#4c1d95"/><ellipse cx="61" cy="37" rx="42" ry="7" fill="#6d28d9"/><circle cx="60" cy="14" r="4" fill="#fde047"/><circle cx="72" cy="27" r="2.5" fill="#fde047"/>' },
-      king:   { label: 'Nhà vua', art: '<path d="M36 34 L32 2 L47 17 L60 -6 L73 17 L88 2 L84 34Z" fill="#facc15" stroke="#a16207" stroke-width="2.5" stroke-linejoin="round"/><circle cx="60" cy="23" r="5" fill="#e11d48"/>' },
-      cool:   { label: 'Kính ngầu', art: '<path d="M27 55 H93" stroke="#0f172a" stroke-width="4"/><rect x="30" y="54" width="26" height="17" rx="7" fill="#0f172a"/><rect x="64" y="54" width="26" height="17" rx="7" fill="#0f172a"/><path d="M36 58 l8 0 M70 58 l8 0" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>' },
-      gamer:  { label: 'Game thủ', art: '<path d="M18 62 C14 2 106 2 102 62" fill="none" stroke="#334155" stroke-width="7"/><rect x="7" y="52" width="17" height="28" rx="8" fill="#ec4899"/><rect x="96" y="52" width="17" height="28" rx="8" fill="#ec4899"/>' }
-    };
-    const footballKit = (no, jersey, stripe, trim, badge = '') => `
-      <path d="M15 76 L34 82 Q60 90 86 82 L105 76 C100 91 82 95 60 95 C38 95 20 91 15 76Z" fill="${jersey}"/>
-      <path d="M36 82 L44 84 L42 94 L32 92Z M54 85 L66 85 L66 95 L54 95Z M76 84 L84 82 L88 92 L78 94Z" fill="${stripe}" opacity="0.9"/>
-      <path d="M20 43 Q60 28 100 43" fill="none" stroke="${trim}" stroke-width="5"/>
-      <text x="60" y="93" font-size="11.5" font-weight="900" text-anchor="middle" fill="#fff" stroke="#0f172a" stroke-width="0.6" font-family="Arial">${no}</text>
-      ${badge}
-      <circle cx="14" cy="87" r="11" fill="#fff" stroke="#0f172a" stroke-width="2"/>
-      <path d="M14 82 l5 3.5 -2 5.5 -6 0 -2 -5.5Z" fill="#0f172a"/>`;
-    const captainBand = `<rect x="86" y="75" width="12" height="6" rx="1.5" fill="#facc15" stroke="#854d0e" stroke-width="1"/><text x="92" y="80" font-size="4.8" font-weight="900" text-anchor="middle" fill="#0f172a" font-family="Arial">C</text>`;
-    const headBand = color => `<path d="M17 44 Q60 32 103 44 L103 50 Q60 39 17 50Z" fill="${color}" opacity="0.92"/>`;
-
-    [['st7','Số 7 Tốc Độ',7,'#dc2626','#991b1b','#fff',''],['st10','Số 10 Phù Thủy',10,'#2563eb','#1e40af','#fff',captainBand],
-     ['st5','Số 5 Nhạc Trưởng',5,'#475569','#334155','#fff',''],['st9','Số 9 Sát Thủ',9,'#16a34a','#166534','#fff',''],
-     ['st11','Số 11 Ảo Thuật',11,'#d97706','#b45309','#fff',''],['gk1','Số 1 Thủ Môn',1,'#7c3aed','#5b21b6','#fff',''],
-     ['fb_vn','Sao Vàng VN',19,'#da251d','#b91c1c','#facc15',`<polygon points="82,79 84,84 89,84 85,87 86.5,92 82,89 77.5,92 79,87 75,84 80,84" fill="#facc15"/>`],
-     ['fb_arg','Xanh Trắng C10',10,'#38bdf8','#f8fafc','#0284c7',captainBand],['fb_bra','Vàng Xanh Samba',9,'#facc15','#16a34a','#15803d',headBand('#16a34a')],
-     ['fb_fra','Gà Trống Xanh',7,'#1d4ed8','#1e3a8a','#ef4444',''],['fb_jpn','Samurai Xanh',14,'#0f172a','#2563eb','#38bdf8',headBand('#ef4444')],
-     ['fb_ger','Cỗ Xe Tăng',8,'#f8fafc','#1f2937','#dc2626',''],['fb_rm','Hoàng Gia Trắng',5,'#f8fafc','#e2e8f0','#eab308',captainBand],
-     ['fb_bar','Sọc Đỏ Xanh',11,'#1d4ed8','#be123c','#facc15',''],['fb_mu','Quỷ Đỏ',7,'#dc2626','#991b1b','#f8fafc',headBand('#dc2626')],
-     ['fb_gk_pro','Thủ Môn Găng Vàng',1,'#14b8a6','#0f766e','#facc15',`<circle cx="106" cy="76" r="8" fill="#facc15" stroke="#92400e" stroke-width="2"/><circle cx="14" cy="73" r="7" fill="#facc15" stroke="#92400e" stroke-width="2"/>`]
-    ].forEach(([key, label, no, jersey, stripe, trim, badge]) => {
-      SKINS[key] = { label, art: footballKit(no, jersey, stripe, trim, badge) };
-    });
-    Object.assign(SKINS, {
-      astronaut: { label: 'Phi hành gia', art: `<path d="M12 64 C12 24 108 24 108 64 C108 88 92 94 60 94 C28 94 12 88 12 64Z" fill="#e2e8f0" fill-opacity="0.22" stroke="#f8fafc" stroke-width="4"/><path d="M26 42 Q60 30 94 42" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/><rect x="46" y="79" width="28" height="12" rx="4" fill="#cbd5e1" stroke="#475569" stroke-width="1.5"/>` },
-      samurai:   { label: 'Samurai', art: `<path d="M16 44 Q60 22 104 44 L98 52 Q60 35 22 52Z" fill="#991b1b" stroke="#450a0a" stroke-width="2"/><path d="M44 26 L60 8 L76 26 L67 28 L60 18 L53 28Z" fill="#facc15" stroke="#a16207" stroke-width="2"/><path d="M22 76 L98 76 L104 91 Q60 97 16 91Z" fill="#7f1d1d" stroke="#facc15" stroke-width="2"/>` },
-      pirate:    { label: 'Hải tặc', art: `<path d="M12 44 Q60 10 108 44 Q60 36 12 44Z" fill="#1e293b" stroke="#0f172a" stroke-width="2"/><circle cx="60" cy="27" r="6" fill="#f8fafc"/><path d="M52 33 L68 23 M52 23 L68 33" stroke="#f8fafc" stroke-width="2.5" stroke-linecap="round"/><path d="M22 46 Q60 35 98 46" fill="none" stroke="#dc2626" stroke-width="5"/>` },
-      chef:      { label: 'Đầu bếp', art: `<path d="M36 30 C24 24 26 2 44 6 C50 -6 70 -6 76 6 C94 2 96 24 84 30 Z" fill="#fff" stroke="#cbd5e1" stroke-width="2.5"/><rect x="36" y="26" width="48" height="12" rx="3" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/><path d="M26 78 L94 78 L98 92 Q60 96 22 92Z" fill="#fff" stroke="#94a3b8" stroke-width="2"/>` },
-      doctor:    { label: 'Bác sĩ', art: `<path d="M18 76 Q60 88 102 76 L104 90 Q60 96 16 90Z" fill="#fff" stroke="#94a3b8" stroke-width="2"/><rect x="47" y="18" width="26" height="18" rx="4" fill="#fff" stroke="#e2e8f0" stroke-width="2"/><path d="M60 22 V32 M55 27 H65" stroke="#ef4444" stroke-width="3" stroke-linecap="round"/>` },
-      cat:       { label: 'Tai mèo', art: `<path d="M24 40 L30 8 L50 28Z" fill="#fda4af" stroke="#be123c" stroke-width="2.5" stroke-linejoin="round"/><path d="M96 40 L90 8 L70 28Z" fill="#fda4af" stroke="#be123c" stroke-width="2.5" stroke-linejoin="round"/><path d="M31 32 L33 17 L44 27Z M89 32 L87 17 L76 27Z" fill="#fff1f2"/>` },
-      cyber:     { label: 'Cyberpunk', art: `<path d="M22 54 H98 L92 67 H28Z" fill="#06b6d4" fill-opacity="0.72" stroke="#22d3ee" stroke-width="2.5"/><path d="M28 58 H54" stroke="#ec4899" stroke-width="3" stroke-linecap="round"/><path d="M18 42 Q60 28 102 42" fill="none" stroke="#d946ef" stroke-width="3" stroke-dasharray="6 4"/>` }
-    });
   </script>
 </body>
 </html>
