@@ -413,8 +413,11 @@
       </svg>`;
     }
     // ===== HỆ THỐNG RANK: chỉnh điểm và mốc rank tại đây =====
-    const RP_CORRECT = 12;   // mỗi câu đúng
-    const RP_FULL_EXAM = 25; // thưởng khi làm hết một đề tổng hợp
+    // RP chỉ được tính khi làm XONG cả bài
+    const RP_PER_CORRECT = 1;  // điểm cho mỗi câu đúng (máy chấm)
+    const RP_DAILY_CAP = 100;  // tối đa mỗi ngày, gồm cả thưởng nhiệm vụ
+    const RP_MIN_ACCURACY = 0.5;
+    const RP_MIN_QUESTIONS = 3;
     const RANKS = [
       { name: 'Đồng',        min: 0,    color: '#c2773f', div: true },
       { name: 'Bạc',         min: 60,  color: '#cbd5e1', div: true },
@@ -463,7 +466,7 @@
               <p class="text-xs text-slate-400">${r.next ? `Còn ${r.next.min - stats.rp} RP để lên ${r.next.name}` : 'Bạn đang ở bậc cao nhất'}</p>
             </div>
           </div>
-          <p class="text-xs text-slate-400">Mỗi câu đúng +${RP_CORRECT} RP • Làm hết đề tổng hợp +${RP_FULL_EXAM} RP</p>
+          <p class="text-xs text-slate-400">Làm xong bài mới có RP: mỗi câu đúng ${RP_PER_CORRECT} RP, đúng từ 80% x1.25, đúng hết x1.5 • Hôm nay: ${stats.daily?.date === today() ? stats.daily.rp || 0 : 0}/${RP_DAILY_CAP} RP</p>
           <div class="flex flex-wrap gap-1.5">${RANKS.map((x, i) => `<span class="px-2 py-1 rounded-lg text-[11px] font-bold border ${i === r.i ? 'bg-white/10' : 'opacity-60'}" style="color:${x.color};border-color:${x.color}">${x.name} ${x.min}</span>`).join('')}</div>
         </section>`;
     }
@@ -506,23 +509,57 @@
 
     function emptyStats() { return { xp: 0, rp: 0, bestStreak: 0, completedIds: [], weakIds: [] }; }
     // ===== TÍNH NĂNG THÊM: chỉnh số liệu tại đây =====
-    const SPEED_SECONDS = 15, SPEED_COUNT = 10, DAILY_GOAL = 10, DAILY_REWARD = 30, LIFELINES = 3;
+    const SPEED_SECONDS = 15, SPEED_COUNT = 10, DAILY_GOAL = 10, DAILY_REWARD = 20, LIFELINES = 3;
     const today = (offset = 0) => new Date(Date.now() + offset * 86400000).toLocaleDateString('en-CA');
     let timerId = null, timerKey = null, timeLeft = 0;
 
+    function dailyData() {
+      if (stats.daily?.date !== today()) stats.daily = { date: today(), correct: 0, rewarded: false };
+      stats.daily.rp ??= 0;
+      stats.daily.plays ??= {};
+      return stats.daily;
+    }
     function trackDaily(ok) {
-      const d = stats.daily?.date === today() ? stats.daily : { date: today(), correct: 0, rewarded: false };
-      stats.daily = d;
+      const d = dailyData();
       if (stats.days?.last !== today()) {
         stats.days = { last: today(), count: stats.days?.last === today(-1) ? stats.days.count + 1 : 1 };
       }
       if (ok) d.correct++;
-      if (d.correct >= DAILY_GOAL && !d.rewarded) {
-        d.rewarded = true;
-        addRP(DAILY_REWARD);
-        showToast(`Xong nhiệm vụ hôm nay! +${DAILY_REWARD} RP 🎁`, 'success');
-      }
       saveStats();
+    }
+    // Gọi một lần khi làm xong bài
+    function awardRP() {
+      const d = dailyData();
+      const graded = state.questions.filter(q => q.type !== 'essay'); // tự luận tự chấm nên không tính
+      const right = graded.filter(q => state.answers[q.id]?.isCorrect).length;
+      const acc = graded.length ? right / graded.length : 0;
+      let gain = 0;
+      const notes = [];
+      if (state.custom || state.mode === 'weak') notes.push('Bài ôn lại câu sai không tính RP');
+      else if (graded.length < RP_MIN_QUESTIONS) notes.push(`Cần ít nhất ${RP_MIN_QUESTIONS} câu máy chấm mới có RP`);
+      else if (acc < RP_MIN_ACCURACY) notes.push(`Đúng dưới ${RP_MIN_ACCURACY * 100}% nên chưa có RP`);
+      else {
+        const key = `${state.mode === 'both' ? 'lop10' : state.subject}:${state.mode}`;
+        const times = d.plays[key] || 0;
+        d.plays[key] = times + 1;
+        const accuracyBonus = acc === 1 ? 1.5 : acc >= 0.8 ? 1.25 : 1;
+        const repeat = [1, 0.5][times] || 0;
+        gain = Math.round(right * RP_PER_CORRECT * accuracyBonus * repeat);
+        notes.push(`Đúng ${right}/${graded.length} câu${accuracyBonus > 1 ? `, thưởng chính xác x${accuracyBonus}` : ''}`);
+        if (times === 1) notes.push('Làm lại bài này lần 2 trong ngày: còn một nửa RP');
+        if (times >= 2) notes.push('Bài này đã hết lượt tính RP hôm nay');
+      }
+      if (d.correct >= DAILY_GOAL && !d.rewarded && d.rp < RP_DAILY_CAP) {
+        d.rewarded = true;
+        gain += DAILY_REWARD;
+        notes.push(`Nhiệm vụ hằng ngày +${DAILY_REWARD}`);
+      }
+      const allowed = Math.min(gain, Math.max(0, RP_DAILY_CAP - d.rp));
+      if (allowed < gain || d.rp + allowed >= RP_DAILY_CAP) notes.push(`Đã chạm giới hạn ${RP_DAILY_CAP} RP hôm nay`);
+      d.rp += allowed;
+      state.rpNote = notes.join(' • ');
+      saveStats();
+      if (allowed) addRP(allowed);
     }
     function stopTimer() { clearInterval(timerId); timerId = null; timerKey = null; }
     function syncTimer() {
@@ -800,7 +837,8 @@
         timed: !custom && mode === 'speed',
         lifelines: LIFELINES,
         hidden: [],
-        fullExam: !custom && (mode === 'all' || mode === 'both'),
+        custom: !!custom,
+        rpNote: '',
         answers: {},
         tfDraft: {},
         essayRevealed: false,
@@ -815,7 +853,6 @@
       if (ok) stats.weakIds = stats.weakIds.filter(x => x !== id);
       else if (!stats.weakIds.includes(id)) stats.weakIds.push(id);
       saveStats();
-      if (ok) addRP(RP_CORRECT);
       trackDaily(ok);
     }
     function addXP(n) { stats.xp += n; state.sessionXP += n; saveStats(); }
@@ -911,7 +948,7 @@
       if (state.currentIndex < state.questions.length - 1) {
         state.currentIndex++; state.hidden = []; state.tfDraft = {}; state.essayRevealed = false; state.essayDraftText = ''; state.locked = false;
         render();
-      } else { state.view = 'results'; if (state.fullExam) addRP(RP_FULL_EXAM); SoundFX.finish(); render(); }
+      } else { state.view = 'results'; awardRP(); SoundFX.finish(); render(); }
     }
 
     function retryMissed() {
@@ -1223,7 +1260,6 @@
               <span class="px-3 py-1 rounded-xl bg-slate-800 border border-slate-700">Câu ${state.currentIndex + 1}/${total}</span>
               <span class="px-3 py-1 rounded-xl bg-orange-500/15 border border-orange-400/30 text-orange-400">🔥 ${state.streak}</span>
               <span class="px-3 py-1 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-400">+${state.sessionXP} XP</span>
-              <span class="px-3 py-1 rounded-xl bg-sky-500/15 border border-sky-400/30 text-sky-300">+${state.sessionRP} RP</span>
             </div>
           </div>
 
@@ -1355,7 +1391,7 @@
             <div class="text-left">
               <div class="font-black text-lg" style="color:${rankOf(stats.rp).color}">${rankOf(stats.rp).full}</div>
               <div class="text-sm font-bold text-sky-300">+${state.sessionRP} RP • Tổng ${stats.rp} RP</div>
-              ${state.fullExam ? `<div class="text-xs text-emerald-400">Đã gồm +${RP_FULL_EXAM} RP làm hết đề</div>` : ''}
+              <div class="text-xs text-emerald-400 max-w-xs">${state.rpNote}</div>
             </div>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 max-w-2xl mx-auto">
