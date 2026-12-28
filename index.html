@@ -769,13 +769,20 @@
         event: p.event || null
       };
     }
+    // Đồng hồ điện thoại/máy tính có thể lệch, nên trạng thái online tính theo giờ máy chủ web
+    let clockSkew = 0, onlineError = '';
+    const serverNow = () => Date.now() + clockSkew;
+    fetch(location.href, { method: 'HEAD', cache: 'no-store' }).then(r => {
+      const t = Date.parse(r.headers.get('date'));
+      if (t) clockSkew = t - Date.now();
+    }).catch(() => {});
     let sendCard = true; // tắt nếu Rules không cho ghi thêm trường "card"
     function publicData() {
       const data = { name: profile.name, element: elementOf(profile), skin: skinOf(profile), rp: stats.rp, xp: stats.xp,
         weekKey: weekKey(), weekRp: weekRp(), frame: profile.frame || 'none' };
       // Thông tin hiện trên hồ sơ công khai: KHÔNG đưa tên đăng nhập hay câu sai vào đây
       if (sendCard) data.card = { done: stats.completedIds.length, best: stats.bestStreak,
-        days: stats.days?.count || 0, last: stats.days?.last || '', on: !document.hidden && !leaving, seen: Date.now() };
+        days: stats.days?.count || 0, last: stats.days?.last || '', on: !document.hidden && !leaving, seen: serverNow() };
       if (sendCard) { syncEvent(); data.card.ev = stats.event; }
       return data;
     }
@@ -792,6 +799,7 @@
         catch (e) {
           if (e.code !== 'permission-denied' || !sendCard) throw e;
           sendCard = false;
+          onlineError = 'permission-denied';
           await commit();
         }
       } catch (e) { showToast('Chưa lưu được điểm lên máy chủ. Kiểm tra mạng nhé.', 'error'); }
@@ -1829,15 +1837,15 @@
 
     async function beat(on = !document.hidden) {
       if (!currentUser || !sendCard) return;
-      try { await db.collection('players').doc(currentUser).update({ 'card.on': on, 'card.seen': Date.now() }); }
-      catch (e) {} // mất mạng thì bỏ qua, lần sau báo lại
+      try { await db.collection('players').doc(currentUser).update({ 'card.on': on, 'card.seen': serverNow() }); onlineError = ''; }
+      catch (e) { onlineError = e.code || e.message; } // hiện lỗi ở khung online, lần sau báo lại
     }
     function presence(p, id) {
       if (id === currentUser) return { online: true, text: 'Đang hoạt động' };
       const c = p?.card, seen = Number(c?.seen) || 0;
       if (!seen) return { online: false, text: 'Không hoạt động' };
-      const min = Math.max(0, Math.floor((Date.now() - seen) / 60000));
-      if (c.on && Date.now() - seen < ONLINE_MS) return { online: true, text: 'Đang hoạt động' };
+      const min = Math.max(0, Math.floor((serverNow() - seen) / 60000));
+      if (c.on && serverNow() - seen < ONLINE_MS) return { online: true, text: 'Đang hoạt động' };
       const ago = min < 1 ? 'vừa xong' : min < 60 ? `${min} phút trước` : min < 1440 ? `${Math.floor(min / 60)} giờ trước` : `${Math.floor(min / 1440)} ngày trước`;
       return { online: false, text: `Hoạt động ${ago}` };
     }
@@ -1863,16 +1871,21 @@
             <span class="w-8 h-8 shrink-0 rounded-lg" style="${frameStyle(p.frame)}">${bunSVG(p)}</span>
             <span class="text-sm font-semibold">${esc(p.name)}${trophyTag(p.id)}</span></button>`).join('')}</div>`
           : `<p class="text-xs text-slate-400">${onlineList ? 'Chưa có ai khác online.' : 'Đang tải…'}</p>`}
+        ${onlineError ? `<p class="text-xs font-bold text-rose-400">Lỗi trạng thái online: ${esc(onlineError)}</p>` : ''}
       </section>`;
     }
     async function loadOnline() {
       if (!currentUser) return;
       try {
-        const snap = await db.collection('players').where('card.seen', '>', Date.now() - ONLINE_MS).limit(100).get();
+        const snap = await db.collection('players').where('card.seen', '>', serverNow() - ONLINE_MS).limit(100).get();
         onlineList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         const el = document.getElementById('online');
         if (state.view === 'home' && el) el.outerHTML = renderOnline();
-      } catch (e) {} // thử lại ở nhịp sau
+      } catch (e) {
+        onlineError = e.code || e.message;
+        const el = document.getElementById('online');
+        if (state.view === 'home' && el) el.outerHTML = renderOnline();
+      }
     }
 
     // làm mới phần trạng thái đang hiển thị, không tải lại cả trang
