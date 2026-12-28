@@ -446,7 +446,7 @@
       const before = rankOf(stats.rp);
       stats.rp += n; state.sessionRP += n; saveStats();
       const after = rankOf(stats.rp);
-      if (after.full !== before.full) showToast(`Thăng hạng: ${after.full}! 🎉`, 'success');
+      if (after.full !== before.full) { showToast(`Thăng hạng: ${after.full}! 🎉`, 'success'); confetti(); }
     }
     function renderRankCard() {
       const r = rankOf(stats.rp);
@@ -505,13 +505,105 @@
     };
 
     function emptyStats() { return { xp: 0, rp: 0, bestStreak: 0, completedIds: [], weakIds: [] }; }
+    // ===== TÍNH NĂNG THÊM: chỉnh số liệu tại đây =====
+    const SPEED_SECONDS = 15, SPEED_COUNT = 10, DAILY_GOAL = 10, DAILY_REWARD = 30, LIFELINES = 3;
+    const today = (offset = 0) => new Date(Date.now() + offset * 86400000).toLocaleDateString('en-CA');
+    let timerId = null, timerKey = null, timeLeft = 0;
+
+    function trackDaily(ok) {
+      const d = stats.daily?.date === today() ? stats.daily : { date: today(), correct: 0, rewarded: false };
+      stats.daily = d;
+      if (stats.days?.last !== today()) {
+        stats.days = { last: today(), count: stats.days?.last === today(-1) ? stats.days.count + 1 : 1 };
+      }
+      if (ok) d.correct++;
+      if (d.correct >= DAILY_GOAL && !d.rewarded) {
+        d.rewarded = true;
+        addRP(DAILY_REWARD);
+        showToast(`Xong nhiệm vụ hôm nay! +${DAILY_REWARD} RP 🎁`, 'success');
+      }
+      saveStats();
+    }
+    function stopTimer() { clearInterval(timerId); timerId = null; timerKey = null; }
+    function syncTimer() {
+      if (state.view !== 'quiz' || !state.timed || state.locked) return stopTimer();
+      if (timerKey === state.currentIndex) return;
+      stopTimer();
+      timerKey = state.currentIndex;
+      timeLeft = SPEED_SECONDS;
+      paintTimer();
+      timerId = setInterval(() => {
+        timeLeft--;
+        paintTimer();
+        if (timeLeft <= 0) { showToast('Hết giờ!', 'error'); selectMCQ(-1); }
+      }, 1000);
+    }
+    function paintTimer() {
+      const el = document.getElementById('timer');
+      if (el) el.textContent = `⏱ ${timeLeft}s`;
+    }
+    function useFifty() {
+      const q = state.questions[state.currentIndex];
+      if (state.locked || state.lifelines < 1 || state.hidden.length) return;
+      SoundFX.click();
+      state.lifelines--;
+      state.hidden = shuffleArray(q.options.map((_, i) => i).filter(i => i !== q.correct)).slice(0, 2);
+      render();
+    }
+    function confetti() {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      for (let i = 0; i < 70; i++) {
+        const c = document.createElement('div');
+        c.style.cssText = `position:fixed;top:-12px;left:${Math.random() * 100}vw;width:8px;height:12px;z-index:100;pointer-events:none;background:hsl(${Math.random() * 360} 90% 60%)`;
+        document.body.appendChild(c);
+        c.animate([{ transform: 'translateY(0) rotate(0)' }, { transform: `translate(${Math.random() * 160 - 80}px, 105vh) rotate(${Math.random() * 900}deg)` }],
+          { duration: 1600 + Math.random() * 1400, easing: 'ease-in' }).onfinish = () => c.remove();
+      }
+    }
+    function renderExtras() {
+      const done = stats.daily?.date === today() ? stats.daily.correct : 0;
+      const alive = stats.days && (stats.days.last === today() || stats.days.last === today(-1));
+      const days = alive ? stats.days.count : 0;
+      const badges = [
+        ['🌱', 'Khởi động', 'Làm câu đầu tiên', stats.completedIds.length >= 1],
+        ['📚', 'Chăm chỉ', 'Làm 50 câu khác nhau', stats.completedIds.length >= 50],
+        ['🔥', 'Bất bại', 'Đúng liên tiếp 10 câu', stats.bestStreak >= 10],
+        ['📅', 'Bền bỉ', 'Học 3 ngày liên tiếp', (stats.days?.count || 0) >= 3],
+        ['🥇', 'Lên Vàng', 'Đạt rank Vàng', stats.rp >= RANKS[2].min],
+        ['👑', 'Huyền thoại', 'Đạt Thách Đấu', stats.rp >= RANKS[RANKS.length - 1].min]
+      ];
+      const speed = DATA[state.subject].mcq.length ? `
+        <button onclick="startMode('speed')" class="btn-bun w-full py-4 rounded-2xl font-extrabold shadow-lg">⚡ Đấu tốc độ: ${SPEED_COUNT} câu, mỗi câu ${SPEED_SECONDS} giây</button>` : '';
+      return `
+        ${speed}
+        <section class="glass-card rounded-2xl p-5 space-y-4">
+          <div class="space-y-2">
+            <div class="flex flex-wrap justify-between gap-2 text-sm font-bold">
+              <span class="text-white">🎁 Nhiệm vụ hôm nay: đúng ${DAILY_GOAL} câu (+${DAILY_REWARD} RP)</span>
+              <span class="text-emerald-300">${done >= DAILY_GOAL ? 'Đã nhận ✓' : `${done}/${DAILY_GOAL}`}</span>
+            </div>
+            <div class="h-2 rounded-full bg-black/40 overflow-hidden"><div class="h-full bg-emerald-400" style="width:${Math.min(100, done / DAILY_GOAL * 100)}%"></div></div>
+            <p class="text-xs text-slate-400">📅 Chuỗi ngày học: ${days}</p>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">${badges.map(([icon, name, desc, got]) => `
+            <div class="p-3 rounded-xl border ${got ? 'border-amber-400/50 bg-amber-500/10' : 'border-white/10 bg-black/20 opacity-50'}">
+              <div class="text-2xl">${got ? icon : '🔒'}</div>
+              <div class="text-sm font-bold text-white">${name}</div>
+              <div class="text-xs text-slate-400">${desc}</div>
+            </div>`).join('')}
+          </div>
+        </section>`;
+    }
+
     function normalizeStats(p = {}) {
       return {
         xp: Number(p.xp) || 0,
         rp: Number(p.rp) || 0,
         bestStreak: Number(p.bestStreak) || 0,
         completedIds: Array.isArray(p.completedIds) ? p.completedIds : [],
-        weakIds: Array.isArray(p.weakIds) ? p.weakIds : []
+        weakIds: Array.isArray(p.weakIds) ? p.weakIds : [],
+        daily: p.daily || null,
+        days: p.days || null
       };
     }
     function publicData() {
@@ -675,6 +767,7 @@
       else if (mode === 'weak') pool = ALL_QS.filter(q => stats.weakIds.includes(q.id));
       else if (mode === 'all') pool = [...sObj.mcq, ...sObj.tf, ...sObj.short, ...sObj.essay];
       else if (mode === 'both') pool = [...ALL_LOP10];
+      else if (mode === 'speed') pool = shuffleArray(sObj.mcq).slice(0, SPEED_COUNT);
       else pool = [...(sObj[mode] || [])];
 
       if (!pool.length) {
@@ -689,7 +782,8 @@
         essay: `${sObj.name} • Tự luận (Thẻ ghi nhớ)`,
         all: `${sObj.name} • Tổng hợp toàn đề`,
         both: 'Đấu trường tổng hợp Vật Lí + Lịch Sử',
-        weak: 'Ôn lại câu chưa thuộc'
+        weak: 'Ôn lại câu chưa thuộc',
+        speed: `${sObj.name} • Đấu tốc độ`
       };
 
       state = {
@@ -703,6 +797,9 @@
         maxSessionStreak: 0,
         sessionXP: 0,
         sessionRP: 0,
+        timed: !custom && mode === 'speed',
+        lifelines: LIFELINES,
+        hidden: [],
         fullExam: !custom && (mode === 'all' || mode === 'both'),
         answers: {},
         tfDraft: {},
@@ -719,6 +816,7 @@
       else if (!stats.weakIds.includes(id)) stats.weakIds.push(id);
       saveStats();
       if (ok) addRP(RP_CORRECT);
+      trackDaily(ok);
     }
     function addXP(n) { stats.xp += n; state.sessionXP += n; saveStats(); }
     function bumpStreak(ok) {
@@ -731,12 +829,13 @@
     }
 
     function selectMCQ(idx) {
-      if (state.locked) return;
+      if (state.locked || state.hidden.includes(idx)) return;
       const q = state.questions[state.currentIndex];
       const ok = idx === q.correct;
       state.answers[q.id] = { isCorrect: ok, userVal: idx, correctVal: q.correct };
       state.locked = true;
       mark(q.id, ok); bumpStreak(ok);
+      if (ok && state.timed) addXP(timeLeft);
       if (ok) { const b = state.streak >= 3 ? 5 : 0; addXP(10 + b); SoundFX.correct(); if (state.streak >= 3) showToast(`Combo x${state.streak}! +${10 + b} XP 🔥`, 'amber'); }
       else SoundFX.wrong();
       render();
@@ -810,7 +909,7 @@
     function nextQuestion() {
       SoundFX.click();
       if (state.currentIndex < state.questions.length - 1) {
-        state.currentIndex++; state.tfDraft = {}; state.essayRevealed = false; state.essayDraftText = ''; state.locked = false;
+        state.currentIndex++; state.hidden = []; state.tfDraft = {}; state.essayRevealed = false; state.essayDraftText = ''; state.locked = false;
         render();
       } else { state.view = 'results'; if (state.fullExam) addRP(RP_FULL_EXAM); SoundFX.finish(); render(); }
     }
@@ -853,6 +952,7 @@
           const inp = document.getElementById('short-input'); if (inp) inp.focus();
         }
       } else app.innerHTML = renderResults();
+      syncTimer();
     }
 
     const MASCOT = `
@@ -1026,6 +1126,8 @@
 
           ${renderRankCard()}
 
+          ${renderExtras()}
+
           <!-- Subject Switcher -->
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <button onclick="setSubject('physics')" class="p-4 rounded-2xl border-2 text-left transition ${isVL ? 'bg-sky-500/15 border-sky-400 text-white shadow-lg shadow-sky-500/10' : 'glass-card border-transparent text-slate-400 hover:text-white'}">
@@ -1117,6 +1219,7 @@
               <span class="hidden sm:inline text-sm font-bold text-slate-200 truncate max-w-[260px]">${state.modeTitle}</span>
             </div>
             <div class="flex items-center gap-2 text-xs sm:text-sm font-bold">
+              ${state.timed && !state.locked ? `<span id="timer" class="px-3 py-1 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-200">⏱ ${timeLeft}s</span>` : ''}
               <span class="px-3 py-1 rounded-xl bg-slate-800 border border-slate-700">Câu ${state.currentIndex + 1}/${total}</span>
               <span class="px-3 py-1 rounded-xl bg-orange-500/15 border border-orange-400/30 text-orange-400">🔥 ${state.streak}</span>
               <span class="px-3 py-1 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-400">+${state.sessionXP} XP</span>
@@ -1132,7 +1235,7 @@
             <div>
               <div class="flex items-center justify-between mb-4">
                 <span class="px-3 py-1 rounded-full text-xs font-extrabold uppercase bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">${q.part}</span>
-                ${q.type === 'mcq' ? '<span class="text-xs text-slate-500 hidden sm:inline">Phím tắt: 1–4 / A–D</span>' : ''}
+                ${q.type === 'mcq' && !state.locked && state.lifelines > 0 && !state.hidden.length ? `<button onclick="useFifty()" class="px-3 py-1.5 rounded-xl bg-violet-500/20 border border-violet-400/40 text-violet-200 text-xs font-extrabold">✂️ 50:50 (còn ${state.lifelines})</button>` : ''}
               </div>
 
               <h2 class="text-lg sm:text-xl font-bold text-white leading-relaxed mb-3">${q.question}</h2>
@@ -1182,7 +1285,7 @@
           else if (ans?.userVal === idx) cls = 'bg-rose-500/20 border-rose-400 text-rose-100 animate-shake';
           else cls = 'bg-slate-900/50 border-slate-800 text-slate-500 opacity-70';
         }
-        return `<button onclick="selectMCQ(${idx})" ${state.locked ? 'disabled' : ''} class="option-btn w-full text-left p-4 rounded-2xl border-2 flex items-start gap-3.5 ${cls}">
+        return `<button onclick="selectMCQ(${idx})" ${state.locked || state.hidden.includes(idx) ? 'disabled' : ''} class="${state.hidden.includes(idx) ? 'invisible' : ''} option-btn w-full text-left p-4 rounded-2xl border-2 flex items-start gap-3.5 ${cls}">
           <span class="w-8 h-8 rounded-lg flex items-center justify-center font-black text-sm shrink-0 ${
             state.locked && settings.instantFeedback && idx === q.correct ? 'bg-emerald-500 text-slate-950'
               : state.locked && settings.instantFeedback && ans?.userVal === idx ? 'bg-rose-500 text-white' : 'bg-slate-700 text-slate-200'
