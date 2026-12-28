@@ -492,9 +492,10 @@
       </svg>`;
     }
     function addRP(n) {
+      syncEvent(); // chốt điểm cũ trước khi cộng
       const before = rankOf(stats.rp);
       stats.week = { key: weekKey(), rp: weekRp() + n };
-      stats.rp += n; state.sessionRP += n; saveStats();
+      stats.rp += n; state.sessionRP += n; syncEvent(); saveStats();
       const after = rankOf(stats.rp);
       if (after.full !== before.full) { fxRankUp(stats.rp); }
     }
@@ -764,7 +765,8 @@
         week: p.week || null,
         frames: Array.isArray(p.frames) ? p.frames : [],
         chestReady: p.chestReady || null,
-        chestOpened: p.chestOpened || null
+        chestOpened: p.chestOpened || null,
+        event: p.event || null
       };
     }
     let sendCard = true; // tắt nếu Rules không cho ghi thêm trường "card"
@@ -774,6 +776,7 @@
       // Thông tin hiện trên hồ sơ công khai: KHÔNG đưa tên đăng nhập hay câu sai vào đây
       if (sendCard) data.card = { done: stats.completedIds.length, best: stats.bestStreak,
         days: stats.days?.count || 0, last: stats.days?.last || '', on: !document.hidden && !leaving, seen: Date.now() };
+      if (sendCard) { syncEvent(); data.card.ev = stats.event; }
       return data;
     }
     async function pushToServer() {
@@ -846,7 +849,7 @@
     async function onUser(user) {
       if (stopBoard) { stopBoard(); stopBoard = null; }
       currentUser = null; profile = null; board = null; stats = emptyStats();
-      leaveDuel(); stopExam(); if (stopWeek) stopWeek(); stopWeek = null; weekBoard = null; lbTab = 'all'; isAdmin = false; editing = null; viewing = null; players = null; playerQuery = ''; sendCard = true;
+      leaveDuel(); stopExam(); if (stopWeek) stopWeek(); stopWeek = null; weekBoard = null; lbTab = 'all'; isAdmin = false; editing = null; viewing = null; players = null; playerQuery = ''; sendCard = true; eventPlayers = null; eventWinner = null;
       state.view = 'home'; state.questions = [];
       if (!user) { authBusy = false; return render(); }
 
@@ -863,9 +866,10 @@
         stats = normalizeStats(mine.exists ? mine.data().stats : {});
         currentUser = user.uid;
         pendingProfile = null;
-        if (!mine.exists || !pub.exists || !pub.data().card) await pushToServer();
+        syncEvent();
+        if (!mine.exists || !pub.exists || pub.data().card?.ev?.id !== EVENT.id) await pushToServer();
         stopBoard = db.collection('players').orderBy('rp', 'desc').limit(50).onSnapshot(
-          snap => { board = snap.docs.map(d => ({ id: d.id, ...d.data() })); refreshBoard(); },
+          snap => { board = snap.docs.map(d => ({ id: d.id, ...d.data() })); refreshBoard(); if (!eventOver()) refreshEvent(); },
           () => showToast('Không tải được bảng xếp hạng.', 'error'));
         authBusy = false;
         render();
@@ -1267,7 +1271,7 @@
             <li><button type="button" data-id="${esc(r.id)}" onclick="openPlayer(this.dataset.id)" class="w-full text-left flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-white/10 ${r.me ? 'bg-amber-400/20 border border-amber-300/50' : 'bg-black/20'}">
               <span class="w-8 text-center font-black text-slate-300">${['🥇','🥈','🥉'][i] || '#' + (i + 1)}</span>
               <span class="w-9 h-9 shrink-0 rounded-lg" style="${frameStyle(r.frame)}">${bunSVG(r)}</span>
-              <span class="flex-1 min-w-0"><span class="block truncate text-sm font-semibold">${esc(r.name)}</span><span class="block text-xs font-bold" style="color:${rankOf(r.rp).color}">${rankOf(r.rp).full}</span>${statusLine(r, r.id)}</span>
+              <span class="flex-1 min-w-0"><span class="block truncate text-sm font-semibold">${esc(r.name)}${trophyTag(r.id)}</span><span class="block text-xs font-bold" style="color:${rankOf(r.rp).color}">${rankOf(r.rp).full}</span>${statusLine(r, r.id)}</span>
               <span class="w-7 h-8 shrink-0">${rankBadge(r.rp)}</span>
               <span class="text-right"><span class="block text-sm font-black text-white">${r.score} RP</span><span class="block text-xs text-amber-300">${r.xp} XP</span></span>
             </button></li>`).join('')}
@@ -1335,6 +1339,8 @@
             </div>
             <div class="mascot hidden sm:block w-40 h-40 shrink-0">${bunSVG(me)}</div>
           </header>
+
+          ${renderEvent()}
 
           ${renderRankCard()}
 
@@ -1760,6 +1766,7 @@
           <div class="w-36 h-36 mx-auto p-2 rounded-3xl" style="${frameStyle(p.frame)}">${bunSVG(p)}</div>
           <h2 class="text-2xl font-black text-white break-words">${name}</h2>
           <div id="player-status">${statusLine(p, viewing.id)}</div>
+          ${isChampion(viewing.id) ? `<div class="w-20 h-24 mx-auto">${GOLDEN_BALL}</div><p class="font-black text-amber-300">Chủ nhân Quả Bóng Vàng</p>` : ''}
           <p class="text-sm text-slate-400">${ELEMENTS[elementOf(p)].label} • Skin ${SKINS[skinOf(p)].label}</p>
           <div class="flex items-center justify-center gap-3">
             <div class="w-14 h-14">${rankBadge(s.rp)}</div>
@@ -1798,7 +1805,7 @@
       return list.map(p => `
         <button type="button" data-id="${esc(p.id)}" onclick="openPlayer(this.dataset.id)" class="glass-card w-full text-left rounded-xl p-3 flex items-center gap-3">
           <span class="w-11 h-11 shrink-0 rounded-lg" style="${frameStyle(p.frame)}">${bunSVG(p)}</span>
-          <span class="flex-1 min-w-0"><span class="block truncate font-semibold">${esc(p.name)}${p.id === currentUser ? ' (bạn)' : ''}</span>
+          <span class="flex-1 min-w-0"><span class="block truncate font-semibold">${esc(p.name)}${p.id === currentUser ? ' (bạn)' : ''}${trophyTag(p.id)}</span>
             <span class="block text-xs font-bold" style="color:${rankOf(num(p.rp)).color}">${rankOf(num(p.rp)).full}</span>${statusLine(p, p.id)}</span>
           <span class="text-sm font-black text-white">${num(p.rp)} RP</span>
         </button>`).join('') || '<p class="text-sm text-slate-400">Không tìm thấy ai.</p>';
@@ -1858,6 +1865,89 @@
         }
       } catch (e) {}
     }, 60000);
+
+    // ----- Sự kiện Quả Bóng Vàng -----
+    // Muốn mở sự kiện mới: đổi id và thời điểm kết thúc
+    const EVENT = { id: 'qbv-2026-12-29', end: new Date('2026-12-29T06:00:00+07:00').getTime() };
+    let eventPlayers = null, eventWinner = null;
+    const eventOver = () => Date.now() >= EVENT.end;
+
+    // Ghi lại điểm của mình; sau giờ kết thúc thì giữ nguyên để không đổi được kết quả
+    function syncEvent() {
+      if (stats.event?.id !== EVENT.id || !eventOver()) stats.event = { id: EVENT.id, rp: stats.rp, xp: stats.xp };
+    }
+    const eventScore = p => {
+      const e = p.card?.ev;
+      return e?.id === EVENT.id ? { rp: Number(e.rp) || 0, xp: Number(e.xp) || 0 } : { rp: Number(p.rp) || 0, xp: Number(p.xp) || 0 };
+    };
+    function topOfEvent(list) {
+      const top = [...list].sort((a, b) => eventScore(b).rp - eventScore(a).rp || eventScore(b).xp - eventScore(a).xp || String(a.id).localeCompare(String(b.id)))[0];
+      return top && eventScore(top).rp > 0 ? top : null;
+    }
+    const isChampion = id => eventOver() && eventWinner?.id === id;
+    const trophyTag = id => isChampion(id) ? ' <span title="Quả Bóng Vàng" aria-label="Quả Bóng Vàng">🏆⚽</span>' : '';
+
+    const GOLDEN_BALL = `<svg viewBox="0 0 120 140" class="w-full h-full" role="img" aria-label="Quả Bóng Vàng">
+      <circle cx="60" cy="55" r="48" fill="#facc15" stroke="#a16207" stroke-width="3"/>
+      <path d="M60 36 L78 49 L71 70 H49 L42 49Z" fill="#a16207"/>
+      <path d="M60 36 V8 M78 49 L105 40 M71 70 L88 94 M49 70 L32 94 M42 49 L15 40" stroke="#a16207" stroke-width="3"/>
+      <ellipse cx="42" cy="28" rx="12" ry="7" fill="#fef9c3" opacity="0.8" transform="rotate(-35 42 28)"/>
+      <path d="M44 103 H76 L84 124 H36Z" fill="#ca8a04"/><rect x="28" y="124" width="64" height="12" rx="3" fill="#713f12"/>
+    </svg>`;
+
+    function countdown() {
+      const s = Math.max(0, Math.floor((EVENT.end - Date.now()) / 1000));
+      return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(x => String(x).padStart(2, '0')).join(':');
+    }
+    function renderEvent() {
+      const over = eventOver();
+      const p = over ? eventWinner : board && topOfEvent(board);
+      const person = p ? `
+        <button type="button" data-id="${esc(p.id)}" onclick="openPlayer(this.dataset.id)" class="mx-auto flex items-center gap-3 px-4 py-3 rounded-2xl bg-black/30">
+          <span class="w-16 h-16 shrink-0 rounded-xl" style="${frameStyle(p.frame)}">${bunSVG(p)}</span>
+          <span class="text-left"><span class="block text-xs text-slate-400">${over ? 'Nhà vô địch' : 'Đang dẫn đầu'}</span>
+            <span class="block text-lg font-black text-white break-all">${esc(p.name)}</span>
+            <span class="block text-xs font-bold text-amber-300">${eventScore(p).rp} RP</span></span>
+        </button>` : `<p class="text-sm text-slate-400">${!over ? 'Chưa có ai dẫn đầu.' : eventPlayers ? 'Sự kiện kết thúc mà chưa có ai đạt điểm.' : 'Đang công bố kết quả…'}</p>`;
+      return `<section id="event" class="glass-card rounded-3xl p-5 text-center space-y-3" style="border-color:#facc15;box-shadow:0 0 30px -8px #facc15">
+        <div class="w-24 h-28 mx-auto mascot">${GOLDEN_BALL}</div>
+        <h2 class="text-xl font-black text-amber-300">${over ? '👑 Vinh danh Quả Bóng Vàng' : '⚽ Sự kiện Quả Bóng Vàng'}</h2>
+        ${over ? '' : `<p class="text-sm text-slate-300">Ai đứng top 1 bảng xếp hạng lúc 6:00 sáng 29/12 sẽ nhận Quả Bóng Vàng.</p>
+          <p id="event-clock" class="text-3xl font-black text-white tabular-nums">${countdown()}</p>
+          <p class="text-xs text-slate-400">Chỉ tính bài làm xong trước giờ kết thúc.</p>`}
+        ${person}
+      </section>`;
+    }
+    function refreshEvent() {
+      const el = document.getElementById('event');
+      if (state.view === 'home' && el) el.outerHTML = renderEvent();
+    }
+    let loadingEvent = false;
+    async function loadEventResult() {
+      if (!currentUser || eventPlayers || loadingEvent || !eventOver()) return;
+      loadingEvent = true;
+      try {
+        eventPlayers = (await db.collection('players').orderBy('rp', 'desc').limit(300).get()).docs.map(d => ({ id: d.id, ...d.data() }));
+        eventWinner = topOfEvent(eventPlayers);
+        refreshEvent(); refreshBoard(); celebrate();
+      } catch (e) {} // thử lại ở nhịp sau
+      loadingEvent = false;
+    }
+    // mỗi máy chỉ bắn pháo hoa một lần
+    function celebrate() {
+      if (!eventWinner || state.view !== 'home') return;
+      const key = 'seen-' + EVENT.id;
+      try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch (e) {}
+      confetti();
+      showToast(`🏆 ${eventWinner.name} giành Quả Bóng Vàng!`, 'amber');
+    }
+    let wasOver = eventOver();
+    setInterval(() => {
+      const el = document.getElementById('event-clock');
+      if (el) el.textContent = countdown();
+      if (!wasOver && eventOver()) { wasOver = true; refreshEvent(); }
+      if (eventOver()) loadEventResult();
+    }, 1000);
 
     // ----- Rương quà -----
     const chestReady = () => stats.chestReady === today() && stats.chestOpened !== today();
