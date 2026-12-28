@@ -490,6 +490,7 @@
     }
     function addRP(n) {
       const before = rankOf(stats.rp);
+      stats.week = { key: weekKey(), rp: weekRp() + n };
       stats.rp += n; state.sessionRP += n; saveStats();
       const after = rankOf(stats.rp);
       if (after.full !== before.full) { fxRankUp(stats.rp); }
@@ -578,7 +579,9 @@
       const acc = graded.length ? right / graded.length : 0;
       let gain = 0;
       const notes = [];
-      if (state.custom || state.mode === 'weak') notes.push('Bài ôn lại câu sai không tính RP');
+      if (graded.length >= RP_MIN_QUESTIONS && !state.duel) stats.chestReady = today();
+      if (state.duel) notes.push('Đấu 1-1 không tính RP');
+      else if (state.custom || state.mode === 'weak') notes.push('Bài ôn lại câu sai không tính RP');
       else if (graded.length < RP_MIN_QUESTIONS) notes.push(`Cần ít nhất ${RP_MIN_QUESTIONS} câu máy chấm mới có RP`);
       else if (acc < RP_MIN_ACCURACY) notes.push(`Đúng dưới ${RP_MIN_ACCURACY * 100}% nên chưa có RP`);
       else {
@@ -592,7 +595,7 @@
         if (times === 1) notes.push('Làm lại bài này lần 2 trong ngày: còn một nửa RP');
         if (times >= 2) notes.push('Bài này đã hết lượt tính RP hôm nay');
       }
-      if (d.correct >= DAILY_GOAL && !d.rewarded && d.rp < RP_DAILY_CAP) {
+      if (!state.duel && d.correct >= DAILY_GOAL && !d.rewarded && d.rp < RP_DAILY_CAP) {
         d.rewarded = true;
         gain += DAILY_REWARD;
         notes.push(`Nhiệm vụ hằng ngày +${DAILY_REWARD}`);
@@ -749,11 +752,17 @@
         completedIds: Array.isArray(p.completedIds) ? p.completedIds : [],
         weakIds: Array.isArray(p.weakIds) ? p.weakIds : [],
         daily: p.daily || null,
-        days: p.days || null
+        days: p.days || null,
+        wrong: p.wrong || {},
+        week: p.week || null,
+        frames: Array.isArray(p.frames) ? p.frames : [],
+        chestReady: p.chestReady || null,
+        chestOpened: p.chestOpened || null
       };
     }
     function publicData() {
-      return { name: profile.name, element: elementOf(profile), skin: skinOf(profile), rp: stats.rp, xp: stats.xp };
+      return { name: profile.name, element: elementOf(profile), skin: skinOf(profile), rp: stats.rp, xp: stats.xp,
+        weekKey: weekKey(), weekRp: weekRp(), frame: profile.frame || 'none' };
     }
     async function pushToServer() {
       if (!currentUser || !profile) return;
@@ -816,6 +825,7 @@
     async function onUser(user) {
       if (stopBoard) { stopBoard(); stopBoard = null; }
       currentUser = null; profile = null; board = null; stats = emptyStats();
+      leaveDuel(); stopExam(); if (stopWeek) stopWeek(); stopWeek = null; weekBoard = null; lbTab = 'all'; isAdmin = false; editing = null;
       state.view = 'home'; state.questions = [];
       if (!user) { authBusy = false; return render(); }
 
@@ -827,7 +837,8 @@
           db.collection('players').doc(user.uid).get()
         ]);
         const c = pub.exists ? pub.data() : (pendingProfile || { name: username, element: 'fire', skin: 'basic' });
-        profile = { username, name: c.name, element: c.element, skin: c.skin };
+        profile = { username, name: c.name, element: c.element, skin: c.skin, frame: c.frame || 'none' };
+        await loadCloudExtras(user.uid);
         stats = normalizeStats(mine.exists ? mine.data().stats : {});
         currentUser = user.uid;
         pendingProfile = null;
@@ -859,7 +870,7 @@
       e.preventDefault();
       const name = e.target.displayName.value.trim();
       if (name.length < 2) return showToast('Tên nhân vật cần ít nhất 2 ký tự.', 'amber');
-      Object.assign(profile, { name, element: e.target.element.value, skin: e.target.skin.value });
+      Object.assign(profile, { name, element: e.target.element.value, skin: e.target.skin.value, frame: e.target.frame.value });
       saveStats();
       showToast('Đã lưu nhân vật!', 'success');
       goHome();
@@ -902,7 +913,11 @@
     function setSubject(subj) { SoundFX.click(); state.subject = subj; render(); }
     function toggleSetting(k) { SoundFX.click(); settings[k] = !settings[k]; if (k === 'sound') SoundFX.enabled = settings.sound; render(); }
     function resetProgress() { SoundFX.click(); if (!confirm('Xoá toàn bộ XP, rank và tiến độ của tài khoản này?')) return; stats = emptyStats(); saveStats(); showToast('Đã đặt lại tiến độ & XP!', 'info'); render(); }
-    function goHome() { SoundFX.click(); state.view = 'home'; render(); }
+    function goHome() {
+      SoundFX.click();
+      if (state.view === 'quiz' && state.duel) return finishSession(); // thoát giữa trận: nộp điểm hiện có
+      leaveDuel(); stopExam(); state.view = 'home'; render();
+    }
 
     function startMode(mode, custom = null, customTitle = null) {
       if (!currentUser) return render();
@@ -947,6 +962,8 @@
         lifelines: LIFELINES,
         hidden: [],
         custom: !!custom,
+        exam: false,
+        duel: null,
         rpNote: '',
         counted: false,
         answers: {},
@@ -959,7 +976,8 @@
     }
 
     function mark(id, ok) {
-      fxAnswer(ok);
+      if (!state.exam) fxAnswer(ok);
+      if (!ok) { stats.wrong ??= {}; stats.wrong[id] = (stats.wrong[id] || 0) + 1; }
       if (!stats.completedIds.includes(id)) stats.completedIds.push(id);
       if (ok) stats.weakIds = stats.weakIds.filter(x => x !== id);
       else if (!stats.weakIds.includes(id)) stats.weakIds.push(id);
@@ -976,6 +994,12 @@
       } else state.streak = 0;
     }
 
+    // trong đấu 1-1 tự sang câu sau để không mất thời gian
+    function autoNext() {
+      if (!state.duel) return;
+      const at = state.currentIndex;
+      setTimeout(() => { if (state.view === 'quiz' && state.duel && state.currentIndex === at && state.locked) nextQuestion(); }, 900);
+    }
     function selectMCQ(idx) {
       if (state.locked || state.hidden.includes(idx)) return;
       const q = state.questions[state.currentIndex];
@@ -984,9 +1008,11 @@
       state.locked = true;
       mark(q.id, ok); bumpStreak(ok);
       if (ok && state.timed) addXP(timeLeft);
+      if (state.exam) return nextQuestion();
       if (ok) { const b = state.streak >= 3 ? 5 : 0; addXP(10 + b); SoundFX.correct(); if (state.streak >= 3) showToast(`Combo x${state.streak}! +${10 + b} XP 🔥`, 'amber'); }
       else SoundFX.wrong();
       render();
+      autoNext();
     }
 
     function selectTF(label, val) {
@@ -1013,6 +1039,7 @@
       state.locked = true;
       mark(q.id, allOk); bumpStreak(allOk);
       addXP(right * 5);
+      if (state.exam) return nextQuestion();
       if (allOk) { SoundFX.correct(); showToast(`Xuất sắc ${right}/${q.statements.length}! +${right*5} XP`, 'success'); }
       else { SoundFX.wrong(); showToast(`Đúng ${right}/${q.statements.length} ý! +${right*5} XP`, 'info'); }
       render();
@@ -1032,6 +1059,7 @@
       state.answers[q.id] = { isCorrect: ok, userVal: inp.value.trim(), correctVal: q.answer };
       state.locked = true;
       mark(q.id, ok); bumpStreak(ok);
+      if (state.exam) return nextQuestion();
       if (ok) { addXP(15); SoundFX.correct(); showToast('Chính xác! +15 XP', 'success'); }
       else { SoundFX.wrong(); showToast(settings.instantFeedback ? `Chưa đúng! Đáp án: ${q.answer.replace('.', ',')}` : 'Đã ghi nhận câu trả lời', settings.instantFeedback ? 'error' : 'info'); }
       render();
@@ -1059,7 +1087,7 @@
       if (state.currentIndex < state.questions.length - 1) {
         state.currentIndex++; state.hidden = []; state.tfDraft = {}; state.essayRevealed = false; state.essayDraftText = ''; state.locked = false;
         render();
-      } else { state.view = 'results'; awardRP(); SoundFX.finish(); render(); }
+      } else finishSession();
     }
 
     function retryMissed() {
@@ -1093,13 +1121,16 @@
       if (authBusy) app.innerHTML = '<p class="m-auto text-slate-400 font-semibold">Đang kết nối…</p>';
       else if (!currentUser) app.innerHTML = renderAuth();
       else if (state.view === 'profile') app.innerHTML = renderProfile();
+      else if (state.view === 'wrong') app.innerHTML = renderWrong();
+      else if (state.view === 'duel') app.innerHTML = renderDuel();
+      else if (state.view === 'admin') app.innerHTML = renderAdmin();
       else if (state.view === 'home') app.innerHTML = renderHome();
       else if (state.view === 'quiz') {
         app.innerHTML = renderQuiz();
         if (state.questions[state.currentIndex]?.type === 'short' && !state.locked) {
           const inp = document.getElementById('short-input'); if (inp) inp.focus();
         }
-      } else app.innerHTML = renderResults();
+      } else app.innerHTML = state.exam ? renderExamResult() : renderResults();
       syncTimer();
       fxAfterRender();
     }
@@ -1119,8 +1150,8 @@
         <fieldset><legend class="text-sm font-semibold text-slate-300 mb-1.5">${title}</legend>
           <div class="grid grid-cols-3 gap-2">${Object.entries(items).map(([k, v]) => `
             <label class="cursor-pointer">
-              <input type="radio" name="${name}" value="${k}" class="peer sr-only" ${k === selected ? 'checked' : ''}>
-              <span class="${card}">${art(k, v)}${v.label}</span>
+              <input type="radio" name="${name}" value="${k}" class="peer sr-only" ${k === selected ? 'checked' : ''} ${name === 'skin' && skinLocked(k) ? 'disabled' : ''}>
+              <span class="${card} ${name === 'skin' && skinLocked(k) ? 'opacity-40' : ''}">${art(k, v)}${v.label}${name === 'skin' && skinLocked(k) ? `<small>🔒 ${RANKS[RANK_SKINS[k]].name}</small>` : ''}</span>
             </label>`).join('')}
           </div></fieldset>`;
       return `<div class="space-y-3" onchange="updatePreview(this)">
@@ -1181,6 +1212,7 @@
             <h2 class="text-xl font-black text-white">Chỉnh sửa nhân vật</h2>
             ${textField('displayName', 'Tên nhân vật', 'text', `maxlength="20" value="${esc(me.name)}"`)}
             ${characterPicker(me)}
+            ${framePicker(me)}
             <div class="flex gap-2 justify-end">
               <button type="button" onclick="goHome()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">Đóng</button>
               <button type="submit" class="btn-bun px-6 py-2.5 rounded-xl font-extrabold">Lưu</button>
@@ -1190,23 +1222,26 @@
     }
 
     function renderLeaderboard() {
-      if (!board) return '<section class="glass-card rounded-2xl p-5 text-sm text-slate-400">Đang tải bảng xếp hạng…</section>';
-      const rows = board.map(a => ({ name: String(a.name), element: a.element, skin: a.skin, xp: Number(a.xp) || 0, rp: Number(a.rp) || 0, me: a.id === currentUser }))
-        .sort((a, b) => b.rp - a.rp || b.xp - a.xp);
+      const week = lbTab === 'week', source = week ? weekBoard : board;
+      const tabs = `<div class="grid grid-cols-2 gap-2 mb-3">${[['all', 'Tổng'], ['week', 'Tuần này']].map(([k, t]) => `<button onclick="setLbTab('${k}')" class="py-2 rounded-xl text-sm font-bold ${lbTab === k ? 'btn-bun' : 'bg-slate-800'}">${t}</button>`).join('')}</div>`;
+      if (!source) return '<section class="glass-card rounded-2xl p-5 text-sm text-slate-400">Đang tải bảng xếp hạng…</section>';
+      const rows = source.map(a => ({ frame: a.frame, score: week ? Number(a.weekRp) || 0 : Number(a.rp) || 0, name: String(a.name), element: a.element, skin: a.skin, xp: Number(a.xp) || 0, rp: Number(a.rp) || 0, me: a.id === currentUser }))
+        .sort((a, b) => b.score - a.score || b.xp - a.xp);
       const myRank = rows.findIndex(r => r.me) + 1;
       return `
         <section class="glass-card rounded-2xl p-5">
+          ${tabs}
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <h2 class="text-lg font-black text-white">🏆 Bảng xếp hạng</h2>
+            <h2 class="text-lg font-black text-white">🏆 Bảng xếp hạng${week ? ' tuần' : ''}</h2>
             <span class="text-xs font-bold text-amber-300">${myRank ? `Hạng của bạn: #${myRank}/${rows.length}` : 'Bạn đang ngoài top 50'}</span>
           </div>
           <ol class="space-y-1.5">${rows.map((r, i) => `
             <li class="flex items-center gap-3 px-3 py-2 rounded-xl ${r.me ? 'bg-amber-400/20 border border-amber-300/50' : 'bg-black/20'}">
               <span class="w-8 text-center font-black text-slate-300">${['🥇','🥈','🥉'][i] || '#' + (i + 1)}</span>
-              <span class="w-9 h-9 shrink-0">${bunSVG(r)}</span>
+              <span class="w-9 h-9 shrink-0 rounded-lg" style="${frameStyle(r.frame)}">${bunSVG(r)}</span>
               <span class="flex-1 min-w-0"><span class="block truncate text-sm font-semibold">${esc(r.name)}</span><span class="block text-xs font-bold" style="color:${rankOf(r.rp).color}">${rankOf(r.rp).full}</span></span>
               <span class="w-7 h-8 shrink-0">${rankBadge(r.rp)}</span>
-              <span class="text-right"><span class="block text-sm font-black text-white">${r.rp} RP</span><span class="block text-xs text-amber-300">${r.xp} XP</span></span>
+              <span class="text-right"><span class="block text-sm font-black text-white">${r.score} RP</span><span class="block text-xs text-amber-300">${r.xp} XP</span></span>
             </li>`).join('')}
           </ol>
         </section>`;
@@ -1274,6 +1309,8 @@
           </header>
 
           ${renderRankCard()}
+
+          ${renderMenu()}
 
           ${renderExtras()}
 
@@ -1369,6 +1406,8 @@
             </div>
             <div class="flex items-center gap-2 text-xs sm:text-sm font-bold">
               ${state.timed && !state.locked ? `<span id="timer" class="px-3 py-1 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-200">⏱ ${timeLeft}s</span>` : ''}
+              ${state.exam ? `<span id="examclock" class="px-3 py-1 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-200">${examClock()}</span>
+                <button onclick="if (confirm('Nộp bài ngay?')) finishSession()" class="px-3 py-1 rounded-xl btn-bun">Nộp bài</button>` : ''}
               <span class="px-3 py-1 rounded-xl bg-slate-800 border border-slate-700">Câu ${state.currentIndex + 1}/${total}</span>
               <span class="px-3 py-1 rounded-xl bg-orange-500/15 border border-orange-400/30 text-orange-400">🔥 ${state.streak}</span>
               <span class="px-3 py-1 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-400">+${state.sessionXP} XP</span>
@@ -1398,7 +1437,7 @@
                 ${q.type === 'essay' ? renderEssayBody(q) : ''}
               </div>
 
-              ${q.type === 'mcq' && state.locked && settings.instantFeedback && q.note ? `
+              ${q.type === 'mcq' && state.locked && fb() && q.note ? `
                 <div class="mt-4 p-3 rounded-xl bg-sky-500/10 border border-sky-400/30 text-xs sm:text-sm text-sky-200">
                   💡 <strong>Giải thích:</strong> ${q.note}
                 </div>
@@ -1408,7 +1447,7 @@
             ${q.type !== 'essay' ? `
               <div class="mt-8 pt-4 border-t border-slate-800 flex items-center justify-between gap-3">
                 <div class="text-sm font-semibold">
-                  ${state.locked && settings.instantFeedback
+                  ${state.locked && fb()
                     ? (ans?.isCorrect ? '<span class="text-emerald-400">✓ Chính xác!</span>' : `<span class="text-rose-400">✕ Chưa chính xác. ${q.type === 'short' ? 'Đáp án đúng: ' + q.answer.replace('.', ',') : ''}</span>`)
                     : '<span class="text-slate-500">Chọn hoặc nhập câu trả lời của bạn</span>'}
                 </div>
@@ -1428,15 +1467,15 @@
       const letters = ['A','B','C','D'];
       return `<div class="grid grid-cols-1 gap-3">${q.options.map((opt, idx) => {
         let cls = 'bg-slate-800/70 border-slate-700/80 text-slate-100';
-        if (state.locked && settings.instantFeedback) {
+        if (state.locked && fb()) {
           if (idx === q.correct) cls = 'bg-emerald-500/20 border-emerald-400 text-emerald-100';
           else if (ans?.userVal === idx) cls = 'bg-rose-500/20 border-rose-400 text-rose-100 animate-shake';
           else cls = 'bg-slate-900/50 border-slate-800 text-slate-500 opacity-70';
         }
         return `<button onclick="selectMCQ(${idx})" ${state.locked || state.hidden.includes(idx) ? 'disabled' : ''} class="${state.hidden.includes(idx) ? 'invisible' : ''} option-btn w-full text-left p-4 rounded-2xl border-2 flex items-start gap-3.5 ${cls}">
           <span class="w-8 h-8 rounded-lg flex items-center justify-center font-black text-sm shrink-0 ${
-            state.locked && settings.instantFeedback && idx === q.correct ? 'bg-emerald-500 text-slate-950'
-              : state.locked && settings.instantFeedback && ans?.userVal === idx ? 'bg-rose-500 text-white' : 'bg-slate-700 text-slate-200'
+            state.locked && fb() && idx === q.correct ? 'bg-emerald-500 text-slate-950'
+              : state.locked && fb() && ans?.userVal === idx ? 'bg-rose-500 text-white' : 'bg-slate-700 text-slate-200'
           }">${letters[idx]}</span>
           <span class="text-sm sm:text-base font-medium pt-0.5">${opt}</span>
         </button>`;
@@ -1447,13 +1486,13 @@
       return `<div class="space-y-3">${q.statements.map(s => {
         const chosen = state.tfDraft[s.label];
         const sub = ans?.subDetails?.[s.label];
-        const border = (state.locked && settings.instantFeedback && sub)
+        const border = (state.locked && fb() && sub)
           ? (sub.ok ? 'border-emerald-500/70 bg-emerald-500/10' : 'border-rose-500/70 bg-rose-500/10')
           : 'border-slate-700/80 bg-slate-800/50';
         return `<div class="p-4 rounded-2xl border ${border} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="text-sm sm:text-base text-slate-100 flex-1">
             <span class="font-extrabold text-violet-400 mr-1.5">${s.label})</span>${s.text}
-            ${state.locked && settings.instantFeedback && sub ? `<div class="text-xs mt-1 font-bold ${sub.ok ? 'text-emerald-400' : 'text-rose-400'}">${sub.ok ? '✓ Chính xác' : '✕ Sai'} — Đáp án đúng: ${s.answer ? 'Đúng' : 'Sai'}</div>` : ''}
+            ${state.locked && fb() && sub ? `<div class="text-xs mt-1 font-bold ${sub.ok ? 'text-emerald-400' : 'text-rose-400'}">${sub.ok ? '✓ Chính xác' : '✕ Sai'} — Đáp án đúng: ${s.answer ? 'Đúng' : 'Sai'}</div>` : ''}
           </div>
           <div class="flex gap-2 shrink-0">
             <button onclick="selectTF('${s.label}', true)" ${state.locked ? 'disabled' : ''} class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border ${chosen === true ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-900/70 text-slate-300 border-slate-700'}">Đúng</button>
@@ -1467,7 +1506,7 @@
       return `<div class="max-w-md space-y-2">
         <label class="block text-sm font-semibold text-slate-300">Nhập đáp án số (dùng dấu chấm hoặc phẩy đều được):</label>
         <input id="short-input" type="text" inputmode="decimal" ${state.locked ? 'disabled' : ''} value="${ans ? esc(ans.userVal) : ''}" placeholder="Ví dụ: 3,5 hoặc 24"
-          class="w-full px-5 py-4 rounded-2xl bg-slate-900 border-2 ${state.locked && settings.instantFeedback ? (ans?.isCorrect ? 'border-emerald-400 text-emerald-300' : 'border-rose-400 text-rose-300') : 'border-slate-700 focus:border-indigo-400 text-white'} text-xl font-black outline-none" />
+          class="w-full px-5 py-4 rounded-2xl bg-slate-900 border-2 ${state.locked && fb() ? (ans?.isCorrect ? 'border-emerald-400 text-emerald-300' : 'border-rose-400 text-rose-300') : 'border-slate-700 focus:border-indigo-400 text-white'} text-xl font-black outline-none" />
       </div>`;
     }
 
@@ -1519,6 +1558,351 @@
           </div>
         </div>
       </div>`;
+    }
+
+    // =========================================================================
+    // 6. SỔ CÂU SAI • THI THỬ • BXH TUẦN • ĐẤU 1-1 • RƯƠNG • QUẢN TRỊ
+    // =========================================================================
+    const EXAM_MINUTES = 45;
+    // Cấu trúc đề thi thử: [số câu trắc nghiệm, đúng-sai, trả lời ngắn]. Tổng điểm luôn là 10.
+    const EXAM_SHAPE = { physics: [18, 4, 6], history: [24, 4, 0] };
+    const RANK_SKINS = { rank_gold: 2, rank_diamond: 4, rank_master: RANKS.length - 1 }; // skin → bậc rank cần đạt
+    const FRAMES = { none: ['Không khung', 'transparent'], gold: ['Khung Vàng', '#facc15'], neon: ['Khung Neon', '#22d3ee'], love: ['Khung Hồng', '#f472b6'], lava: ['Khung Dung Nham', '#f97316'] };
+    Object.assign(SKINS, {
+      rank_gold: { label: 'Áo choàng Vàng', art: '<path d="M20 60 L6 96 L30 90Z M100 60 L114 96 L90 90Z" fill="#eab308"/><path d="M42 24 L50 10 L60 22 L70 10 L78 24Z" fill="#facc15" stroke="#a16207" stroke-width="2"/>' },
+      rank_diamond: { label: 'Giáp Kim Cương', art: '<path d="M22 78 L60 72 L98 78 L86 93 L34 93Z" fill="#38bdf8" stroke="#e0f2fe" stroke-width="2.5"/><path d="M60 -4 L72 10 L60 26 L48 10Z" fill="#7dd3fc" stroke="#fff" stroke-width="2"/>' },
+      rank_master: { label: 'Thần Thách Đấu', art: '<path d="M24 46 C0 30 4 6 16 -2 C16 18 26 28 40 34Z M96 46 C120 30 116 6 104 -2 C104 18 94 28 80 34Z" fill="#f43f5e"/><ellipse cx="60" cy="0" rx="26" ry="7" fill="none" stroke="#fde047" stroke-width="5"/>' }
+    });
+    const skinLocked = k => Object.hasOwn(RANK_SKINS, k) && rankOf(stats.rp).i < RANK_SKINS[k];
+    const fb = () => settings.instantFeedback && !state.exam; // thi thử không hiện đáp án
+    const panel = (title, body) => `
+      <div class="animate-fadeIn space-y-4">
+        <div class="flex items-center justify-between gap-3">
+          <h1 class="text-xl font-black text-white">${title}</h1>
+          <button onclick="goHome()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-bold">← Trang chủ</button>
+        </div>${body}
+      </div>`;
+    function findQ(id) { return ALL_QS.find(q => q.id === id); }
+    function show(view) { SoundFX.click(); state.view = view; render(); }
+
+    // ----- Sổ câu sai -----
+    function answerText(q) {
+      if (q.type === 'mcq') return `${'ABCD'[q.correct]}. ${q.options[q.correct]}${q.note ? `<div class="text-sky-300 mt-1">💡 ${q.note}</div>` : ''}`;
+      if (q.type === 'tf') return q.statements.map(s => `<div>${s.label}) ${s.text} <b class="${s.answer ? 'text-emerald-400' : 'text-rose-400'}">${s.answer ? 'Đúng' : 'Sai'}</b></div>`).join('');
+      if (q.type === 'short') return q.answer.replace('.', ',');
+      return q.suggestion.map(x => `<p>${x}</p>`).join('');
+    }
+    function renderWrong() {
+      const wrong = stats.wrong || {};
+      const list = Object.keys(wrong).map(findQ).filter(Boolean).sort((a, b) => wrong[b.id] - wrong[a.id]);
+      return panel('📕 Sổ câu hay sai', !list.length ? '<p class="glass-card rounded-2xl p-5 text-slate-400">Chưa có câu nào. Câu làm sai sẽ được ghi vào đây.</p>'
+        : list.map(q => `
+          <details class="glass-card rounded-2xl p-4">
+            <summary class="cursor-pointer text-sm font-bold text-white"><span class="text-rose-400">Sai ${wrong[q.id]} lần</span> • ${q.question}</summary>
+            ${q.passage ? `<p class="mt-2 text-xs italic text-slate-400">${q.passage}</p>` : ''}
+            <div class="mt-2 text-sm text-slate-200">${answerText(q)}</div>
+          </details>`).join(''));
+    }
+
+    // ----- Thi thử -----
+    let examId = null;
+    function stopExam() { clearInterval(examId); examId = null; }
+    const examClock = () => { const s = Math.max(0, Math.round((state.examEnd - Date.now()) / 1000)); return `⏳ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+    function runSession(list, title, extra) {
+      startMode('mcq', list, title);
+      Object.assign(state, extra, { questions: list });
+      render();
+    }
+    function startExam(subject) {
+      const [a, b, c] = EXAM_SHAPE[subject], d = DATA[subject];
+      const list = [...shuffleArray(d.mcq).slice(0, a), ...shuffleArray(d.tf).slice(0, b), ...shuffleArray(d.short).slice(0, c)];
+      stopExam();
+      state.subject = subject;
+      runSession(list, `Thi thử ${d.name} • ${EXAM_MINUTES} phút`, { exam: true, custom: false, mode: 'exam', lifelines: 0, examEnd: Date.now() + EXAM_MINUTES * 60000 });
+      examId = setInterval(() => {
+        if (state.view !== 'quiz' || !state.exam) return stopExam();
+        const el = document.getElementById('examclock');
+        if (el) el.textContent = examClock();
+        if (Date.now() >= state.examEnd) { showToast('Hết giờ làm bài!', 'error'); finishSession(); }
+      }, 500);
+    }
+    function examScore() {
+      let got = 0, max = 0;
+      state.questions.forEach(q => {
+        const a = state.answers[q.id];
+        const worth = q.type === 'tf' ? 1 : 0.25;
+        max += worth;
+        if (q.type === 'tf') got += a ? (q.statements.length === 4 ? [0, .1, .25, .5, 1][a.rightCount] : a.rightCount / q.statements.length) : 0;
+        else if (a?.isCorrect) got += worth;
+      });
+      return max ? Math.round(got / max * 1000) / 100 : 0;
+    }
+    function renderExamResult() {
+      const wrong = state.questions.filter(q => !state.answers[q.id]?.isCorrect);
+      return panel('📝 Kết quả thi thử', `
+        <div class="glass-card rounded-3xl p-6 text-center space-y-2">
+          <div class="text-6xl font-black text-amber-300">${examScore().toFixed(2)}</div>
+          <p class="text-slate-400">trên thang điểm 10 • đúng trọn ${state.questions.length - wrong.length}/${state.questions.length} câu</p>
+          <p class="text-sm font-bold text-sky-300">+${state.sessionRP} RP</p>
+          <p class="text-xs text-emerald-400">${state.rpNote}</p>
+        </div>
+        ${wrong.length ? `<h2 class="font-black text-white">Xem lại câu sai hoặc chưa làm</h2>` + wrong.map(q => `
+          <details class="glass-card rounded-2xl p-4"><summary class="cursor-pointer text-sm font-bold text-white">${q.question}</summary>
+          <div class="mt-2 text-sm text-slate-200">${answerText(q)}</div></details>`).join('') : ''}`);
+    }
+    function finishSession() {
+      if (state.view !== 'quiz') return;
+      stopExam();
+      state.view = 'results';
+      awardRP();
+      if (state.duel) return submitDuel();
+      SoundFX.finish();
+      render();
+    }
+
+    // ----- Bảng xếp hạng tuần -----
+    function weekKey() {
+      const d = new Date();
+      d.setDate(d.getDate() - (d.getDay() + 6) % 7); // lùi về thứ Hai
+      return d.toLocaleDateString('en-CA');
+    }
+    const weekRp = () => stats.week?.key === weekKey() ? stats.week.rp : 0;
+    let lbTab = 'all', weekBoard = null, stopWeek = null;
+    function setLbTab(t) {
+      lbTab = t;
+      if (t === 'week') {
+        if (stopWeek) stopWeek();
+        stopWeek = db.collection('players').where('weekKey', '==', weekKey()).limit(200).onSnapshot(
+          s => { weekBoard = s.docs.map(x => ({ id: x.id, ...x.data() })); if (state.view === 'home') render(); },
+          () => showToast('Không tải được bảng xếp hạng tuần.', 'error'));
+      }
+      show('home');
+    }
+
+    // ----- Rương quà -----
+    const chestReady = () => stats.chestReady === today() && stats.chestOpened !== today();
+    function openChest() {
+      if (!chestReady()) return;
+      stats.chestOpened = today();
+      stats.frames ??= [];
+      const locked = Object.keys(FRAMES).filter(k => k !== 'none' && !stats.frames.includes(k));
+      if (locked.length && Math.random() < 0.35) {
+        const k = locked[Math.floor(Math.random() * locked.length)];
+        stats.frames.push(k);
+        showToast(`Mở rương được ${FRAMES[k][0]}! Vào Nhân vật để đeo.`, 'success');
+      } else {
+        const xp = 20 + Math.floor(Math.random() * 41);
+        stats.xp += xp;
+        showToast(`Mở rương được +${xp} XP!`, 'amber');
+      }
+      saveStats(); confetti(); SoundFX.finish(); render();
+    }
+    function framePicker(c) {
+      const owned = ['none', ...(stats.frames || [])];
+      return `<label class="block space-y-1.5"><span class="text-sm font-semibold text-slate-300">Khung tên (mở từ rương quà)</span>
+        <select name="frame" class="field">${owned.map(k => `<option value="${k}" ${c.frame === k ? 'selected' : ''}>${FRAMES[k]?.[0] || k}</option>`).join('')}</select></label>
+        <p class="text-[11px] text-slate-500 break-all">Mã tài khoản: ${currentUser || ''}</p>`;
+    }
+    const frameStyle = k => Object.hasOwn(FRAMES, k) && k !== 'none' ? `box-shadow:0 0 0 2px ${FRAMES[k][1]},0 0 14px ${FRAMES[k][1]}` : '';
+
+    // ----- Đấu 1 chọi 1 -----
+    let duel = null, stopDuelWatch = null;
+    const playedRooms = new Set();
+    function leaveDuel() { if (stopDuelWatch) stopDuelWatch(); stopDuelWatch = null; duel = null; }
+    function watchDuel(code) {
+      stopDuelWatch = db.collection('duels').doc(code).onSnapshot(snap => {
+        if (!snap.exists) return;
+        duel = { code, ...snap.data() };
+        if (duel.guest && !playedRooms.has(code) && state.view === 'duel' && duel[role() + 'Score'] == null) playDuel();
+        else if (state.view === 'duel') render();
+      }, () => showToast('Mất kết nối phòng đấu.', 'error'));
+    }
+    const role = () => duel.host === currentUser ? 'host' : 'guest';
+    async function createDuel(subject) {
+      leaveDuel();
+      const code = Math.random().toString(36).slice(2, 7).toUpperCase().padEnd(5, 'X');
+      const ids = shuffleArray(DATA[subject].mcq).slice(0, 10).map(q => q.id);
+      try {
+        await db.collection('duels').doc(code).set({ host: currentUser, hostName: profile.name, guest: null, guestName: '', subject, ids, hostScore: null, hostTime: null, guestScore: null, guestTime: null });
+      } catch (e) { return showToast('Không tạo được phòng. Kiểm tra Rules trên Firebase.', 'error'); }
+      state.view = 'duel'; watchDuel(code);
+    }
+    async function joinDuel(e) {
+      e.preventDefault();
+      const code = e.target.code.value.trim().toUpperCase();
+      if (!/^[A-Z0-9]{5}$/.test(code)) return showToast('Mã phòng gồm 5 ký tự.', 'amber');
+      leaveDuel();
+      try {
+        const ref = db.collection('duels').doc(code), snap = await ref.get();
+        if (!snap.exists) return showToast('Không có phòng này.', 'error');
+        const d = snap.data();
+        if (d.host === currentUser) return showToast('Đây là phòng của bạn, hãy gửi mã cho bạn bè.', 'amber');
+        if (d.guest && d.guest !== currentUser) return showToast('Phòng đã đủ người.', 'error');
+        if (!d.guest) await ref.update({ guest: currentUser, guestName: profile.name });
+      } catch (err) { return showToast('Không vào được phòng.', 'error'); }
+      state.view = 'duel'; watchDuel(code);
+    }
+    function playDuel() {
+      playedRooms.add(duel.code);
+      const list = duel.ids.map(findQ).filter(Boolean);
+      if (!list.length) return showToast('Phòng này dùng câu hỏi không còn nữa.', 'error');
+      const room = duel;
+      runSession(list, `Đấu 1-1 • Phòng ${room.code}`, { duel: room, mode: 'duel', timed: true, lifelines: 0, startedAt: Date.now() });
+    }
+    async function submitDuel() {
+      const room = state.duel, side = room.host === currentUser ? 'host' : 'guest';
+      const score = state.questions.filter(q => state.answers[q.id]?.isCorrect).length;
+      state.duel = null; state.view = 'duel';
+      duel = { ...room, [side + 'Score']: score, [side + 'Time']: Math.round((Date.now() - state.startedAt) / 1000) };
+      render();
+      try { await db.collection('duels').doc(room.code).update({ [side + 'Score']: score, [side + 'Time']: duel[side + 'Time'] }); }
+      catch (e) { showToast('Chưa gửi được điểm trận đấu.', 'error'); }
+    }
+    function renderDuel() {
+      if (!duel) return panel('⚔️ Đấu 1 chọi 1', `
+        <div class="glass-card rounded-2xl p-5 space-y-3">
+          <p class="text-sm text-slate-300">Tạo phòng rồi gửi mã cho bạn. Hai người cùng làm 10 câu, mỗi câu ${SPEED_SECONDS} giây. Ai đúng nhiều hơn thắng, bằng nhau thì ai nhanh hơn thắng.</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="createDuel('physics')" class="btn-bun py-3 rounded-xl font-extrabold">Tạo phòng Vật Lí</button>
+            <button onclick="createDuel('history')" class="btn-bun py-3 rounded-xl font-extrabold">Tạo phòng Lịch Sử</button>
+          </div>
+          <form onsubmit="joinDuel(event)" class="flex gap-2"><input name="code" class="field uppercase" maxlength="5" placeholder="Nhập mã phòng">
+            <button class="px-5 rounded-xl bg-indigo-600 font-bold">Vào</button></form>
+        </div>`);
+      const mine = role(), other = mine === 'host' ? 'guest' : 'host';
+      const line = side => `<div class="p-4 rounded-2xl bg-black/30"><div class="text-sm text-slate-400 truncate">${esc(duel[side + 'Name'] || 'Đang chờ…')}</div>
+        <div class="text-3xl font-black text-white">${duel[side + 'Score'] ?? '…'}</div><div class="text-xs text-slate-500">${duel[side + 'Time'] != null ? duel[side + 'Time'] + ' giây' : ''}</div></div>`;
+      let verdict = !duel.guest ? 'Gửi mã này cho bạn, trận đấu tự bắt đầu khi bạn ấy vào.' : 'Đang chờ đối thủ làm xong…';
+      if (duel.hostScore != null && duel.guestScore != null) {
+        const diff = duel[mine + 'Score'] - duel[other + 'Score'] || duel[other + 'Time'] - duel[mine + 'Time'];
+        verdict = diff > 0 ? '🏆 Bạn thắng!' : diff < 0 ? '💪 Bạn thua, đấu lại nhé!' : '🤝 Hòa!';
+      }
+      return panel('⚔️ Phòng đấu', `
+        <div class="glass-card rounded-3xl p-6 text-center space-y-4">
+          <div class="text-4xl font-black tracking-[0.3em] text-amber-300">${duel.code}</div>
+          <p class="font-bold text-white">${verdict}</p>
+          <div class="grid grid-cols-2 gap-3">${line(mine)}${line(other)}</div>
+        </div>`);
+    }
+
+    // ----- Quản trị câu hỏi -----
+    let isAdmin = false, editing = null;
+    const BASE_DATA = JSON.parse(JSON.stringify(DATA));
+    let customDocs = [];
+    function cleanQuestion(id, d) {
+      const q = { id, type: d.type, subject: d.subject, question: esc(d.question), raw: d,
+        part: `${DATA[d.subject].name} • ${{ mcq: 'Phần I', tf: 'Phần II', short: 'Phần III', essay: 'Tự luận' }[d.type]}` };
+      if (d.diagram) q.diagram = d.diagram;
+      if (d.passage) q.passage = esc(d.passage);
+      if (d.type === 'mcq') Object.assign(q, { options: d.options.map(esc), correct: d.correct, note: esc(d.note || '') });
+      if (d.type === 'tf') q.statements = d.statements.map(s => ({ label: 'abcd'[d.statements.indexOf(s)], text: esc(s.text), answer: !!s.answer }));
+      if (d.type === 'short') q.answer = String(d.answer).replace(/[^0-9.\-]/g, '');
+      if (d.type === 'essay') q.suggestion = d.suggestion.map(esc);
+      return q;
+    }
+    function applyQuestions() {
+      for (const s of Object.keys(BASE_DATA)) for (const t of ['mcq', 'tf', 'short', 'essay']) DATA[s][t] = JSON.parse(JSON.stringify(BASE_DATA[s][t]));
+      customDocs.forEach(([id, d]) => {
+        try {
+          if (!DATA[d.subject]?.[d.type]) return;
+          const list = DATA[d.subject][d.type], i = list.findIndex(q => q.id === id);
+          if (d.deleted) { if (i >= 0) list.splice(i, 1); return; }
+          const q = cleanQuestion(id, d);
+          if (i >= 0) list[i] = q; else list.push(q);
+        } catch (e) {} // bỏ qua câu bị lỗi dữ liệu
+      });
+      const flat = s => ['mcq', 'tf', 'short', 'essay'].flatMap(t => DATA[s][t]);
+      ALL_VL.splice(0, ALL_VL.length, ...flat('physics'));
+      ALL_LS.splice(0, ALL_LS.length, ...flat('history'));
+      ALL_D8.splice(0, ALL_D8.length, ...flat('de8'));
+      ALL_LOP10.splice(0, ALL_LOP10.length, ...ALL_VL, ...ALL_LS);
+      ALL_QS.splice(0, ALL_QS.length, ...ALL_LOP10, ...ALL_D8);
+    }
+    async function loadCloudExtras(uid) {
+      try { customDocs = (await db.collection('questions').get()).docs.map(x => [x.id, x.data()]); } catch (e) { customDocs = []; }
+      try { isAdmin = (await db.collection('admins').doc(uid).get()).exists; } catch (e) { isAdmin = false; }
+      applyQuestions();
+    }
+    let adminSubject = 'physics';
+    function pickAdminSubject(s) { adminSubject = s; editing = null; render(); }
+    function editQuestion(id) {
+      const q = id && findQ(id);
+      editing = q ? { id, ...JSON.parse(JSON.stringify(q.raw || q)), type: q.type, subject: adminSubject } : { id: null, type: 'mcq', subject: adminSubject };
+      render(); scrollTo(0, 0);
+    }
+    function setEditType(t) { editing = { id: null, subject: adminSubject, type: t }; render(); }
+    async function saveDoc(id, data) {
+      try { await db.collection('questions').doc(id).set(data); }
+      catch (e) { showToast('Không lưu được. Kiểm tra quyền quản trị và Rules.', 'error'); return false; }
+      customDocs = [...customDocs.filter(x => x[0] !== id), [id, data]];
+      applyQuestions();
+      return true;
+    }
+    async function saveQuestion(e) {
+      e.preventDefault();
+      const v = n => (e.target.elements[n]?.value || '').trim();
+      const lines = n => v(n).split('\n').map(x => x.trim()).filter(Boolean);
+      const d = { type: editing.type, subject: adminSubject, question: v('question') };
+      if (editing.diagram) d.diagram = editing.diagram;
+      if (!d.question) return showToast('Chưa nhập câu hỏi.', 'amber');
+      if (d.type === 'mcq') {
+        Object.assign(d, { options: [0, 1, 2, 3].map(i => v('o' + i)), correct: Number(v('correct')), note: v('note') });
+        if (d.options.some(x => !x)) return showToast('Nhập đủ 4 đáp án.', 'amber');
+      }
+      if (d.type === 'tf') {
+        const rows = lines('statements').map(x => /^([ĐDS])\s*[|:]\s*(.+)$/i.exec(x));
+        if (rows.length < 2 || rows.length > 4 || rows.some(r => !r)) return showToast('Viết 2–4 dòng, mỗi dòng dạng "Đ| nội dung" hoặc "S| nội dung".', 'amber');
+        d.statements = rows.map(r => ({ text: r[2], answer: r[1].toUpperCase() !== 'S' }));
+        d.passage = v('passage');
+      }
+      if (d.type === 'short') {
+        d.answer = v('answer').replace(',', '.');
+        if (!/^-?\d+(\.\d+)?$/.test(d.answer)) return showToast('Đáp án trả lời ngắn phải là số.', 'amber');
+      }
+      if (d.type === 'essay') { d.suggestion = lines('suggestion'); if (!d.suggestion.length) return showToast('Chưa nhập gợi ý đáp án.', 'amber'); }
+      if (await saveDoc(editing.id || 'c_' + Date.now().toString(36), d)) { editing = null; showToast('Đã lưu câu hỏi!', 'success'); render(); }
+    }
+    async function deleteQuestion(id) {
+      const q = findQ(id);
+      if (!q || !confirm('Xoá câu hỏi này khỏi web?')) return;
+      if (await saveDoc(id, { type: q.type, subject: adminSubject, deleted: true })) render();
+    }
+    function renderAdmin() {
+      if (!isAdmin) return panel('🛠 Quản trị', '<p class="glass-card rounded-2xl p-5">Tài khoản này không có quyền quản trị.</p>');
+      const q = editing;
+      const val = x => esc(x ?? '');
+      const area = (name, label, text, rows = 3) => `<label class="block text-sm font-semibold text-slate-300">${label}<textarea name="${name}" rows="${rows}" class="field mt-1">${val(text)}</textarea></label>`;
+      const form = !q ? '<button onclick="editQuestion()" class="btn-bun w-full py-3 rounded-xl font-extrabold">＋ Thêm câu hỏi mới</button>' : `
+        <form onsubmit="saveQuestion(event)" class="glass-card rounded-2xl p-5 space-y-3">
+          ${q.id ? '' : `<select onchange="setEditType(this.value)" class="field">${[['mcq', 'Trắc nghiệm'], ['tf', 'Đúng – Sai'], ['short', 'Trả lời ngắn'], ['essay', 'Tự luận']].map(([k, t]) => `<option value="${k}" ${q.type === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`}
+          ${area('question', 'Câu hỏi', q.question)}
+          ${q.type === 'mcq' ? [0, 1, 2, 3].map(i => `<input name="o${i}" class="field" placeholder="Đáp án ${'ABCD'[i]}" value="${val(q.options?.[i])}">`).join('')
+            + `<label class="block text-sm font-semibold">Đáp án đúng<select name="correct" class="field mt-1">${[0, 1, 2, 3].map(i => `<option value="${i}" ${q.correct === i ? 'selected' : ''}>${'ABCD'[i]}</option>`).join('')}</select></label>` + area('note', 'Giải thích (không bắt buộc)', q.note, 2) : ''}
+          ${q.type === 'tf' ? area('passage', 'Đoạn tư liệu (không bắt buộc)', q.passage) + area('statements', 'Mỗi dòng một ý: "Đ| nội dung" hoặc "S| nội dung"', q.statements?.map(s => `${s.answer ? 'Đ' : 'S'}| ${s.text}`).join('\n'), 4) : ''}
+          ${q.type === 'short' ? `<input name="answer" class="field" placeholder="Đáp án (số)" value="${val(q.answer)}">` : ''}
+          ${q.type === 'essay' ? area('suggestion', 'Gợi ý đáp án, mỗi dòng một ý', q.suggestion?.join('\n'), 6) : ''}
+          <div class="flex gap-2 justify-end"><button type="button" onclick="editing=null;render()" class="px-5 py-2.5 rounded-xl bg-slate-800 font-bold">Huỷ</button>
+          <button class="btn-bun px-6 py-2.5 rounded-xl font-extrabold">Lưu</button></div>
+        </form>`;
+      const list = ['mcq', 'tf', 'short', 'essay'].flatMap(t => DATA[adminSubject][t]);
+      return panel('🛠 Quản trị câu hỏi', `
+        <div class="grid grid-cols-3 gap-2">${Object.keys(DATA).map(s => `<button onclick="pickAdminSubject('${s}')" class="py-2 rounded-xl text-sm font-bold ${s === adminSubject ? 'btn-bun' : 'bg-slate-800'}">${DATA[s].name}</button>`).join('')}</div>
+        ${form}
+        <div class="space-y-2">${list.map(x => `<div class="glass-card rounded-xl p-3 flex items-center gap-2">
+          <span class="flex-1 text-sm line-clamp-2">${x.question}</span>
+          <button onclick="editQuestion('${esc(x.id)}')" class="px-3 py-1.5 rounded-lg bg-slate-700 text-xs font-bold">Sửa</button>
+          <button onclick="deleteQuestion('${esc(x.id)}')" class="px-3 py-1.5 rounded-lg bg-rose-600/40 text-xs font-bold">Xoá</button></div>`).join('')}</div>`);
+    }
+
+    function renderMenu() {
+      const btn = (click, text, extra = 'bg-slate-800 hover:bg-slate-700') => `<button onclick="${click}" class="py-3 px-3 rounded-xl text-sm font-extrabold text-white ${extra}">${text}</button>`;
+      return `<section class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        ${chestReady() ? btn('openChest()', '🎁 Mở rương quà!', 'btn-bun animate-pop') : ''}
+        ${EXAM_SHAPE[state.subject] ? btn(`startExam('${state.subject}')`, `📝 Thi thử ${EXAM_MINUTES} phút`) : ''}
+        ${btn("leaveDuel();show('duel')", '⚔️ Đấu 1 chọi 1')}
+        ${btn("show('wrong')", '📕 Sổ câu sai')}
+        ${isAdmin ? btn("editing=null;show('admin')", '🛠 Quản trị') : ''}
+      </section>`;
     }
 
     if (auth) auth.onAuthStateChanged(onUser);
