@@ -111,6 +111,85 @@
     };
   </script>
   <script>
+
+    // =========================================================================
+    // ROBOT AI CHỐNG GIAN LẬN
+    // =========================================================================
+    const BAD_WORDS = [
+      'địt', 'dit', 'lồn', 'lon', 'cặc', 'cac', 'đụ', 'du', 'fuck', 'shit',
+      'dm', 'đm', 'cl', 'cmm', 'vcl', 'vl', 'đéo', 'deo', 'ngu', 'óc',
+      'admin', 'mod', 'hacker', 'cheat', 'bot', 'test123', 'guest'
+    ];
+
+    function isValidName(name) {
+      if (!name || typeof name !== 'string') return { ok: false, reason: 'Tên không hợp lệ' };
+      const n = name.trim();
+      if (n.length < 2) return { ok: false, reason: 'Tên quá ngắn (tối thiểu 2 ký tự)' };
+      if (n.length > 20) return { ok: false, reason: 'Tên quá dài (tối đa 20 ký tự)' };
+      if (!/^[a-zA-Z0-9À-ỹ\s]+$/.test(n)) {
+        return { ok: false, reason: 'Tên chỉ được chứa chữ, số và khoảng trắng' };
+      }
+      if (/^\d+$/.test(n)) return { ok: false, reason: 'Tên không được toàn số' };
+      if (/(.)\1{4,}/.test(n)) return { ok: false, reason: 'Tên bị lặp ký tự quá nhiều' };
+      const lower = n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      for (const bad of BAD_WORDS) {
+        if (lower.includes(bad)) {
+          return { ok: false, reason: 'Tên chứa từ không phù hợp' };
+        }
+      }
+      return { ok: true };
+    }
+
+    const SPEED_BOT = {
+      MIN_TIME_MCQ: 1.8,
+      MIN_TIME_TF: 2.5,
+      MIN_TIME_SHORT: 3.0,
+      MAX_FAST_STREAK: 4,
+      fastStreak: 0,
+      totalFast: 0,
+      flagged: false,
+      startQuestion(q) {
+        this._start = Date.now();
+        this._type = q?.type || 'mcq';
+      },
+      checkAnswer() {
+        if (!this._start) return { suspicious: false };
+        const elapsed = (Date.now() - this._start) / 1000;
+        let minTime = this.MIN_TIME_MCQ;
+        if (this._type === 'tf') minTime = this.MIN_TIME_TF;
+        if (this._type === 'short') minTime = this.MIN_TIME_SHORT;
+        const isFast = elapsed < minTime;
+        if (isFast) {
+          this.fastStreak++;
+          this.totalFast++;
+        } else {
+          this.fastStreak = 0;
+        }
+        if (this.fastStreak >= this.MAX_FAST_STREAK && !this.flagged) {
+          this.flagged = true;
+          return {
+            suspicious: true,
+            level: 'high',
+            message: `⚠️ Robot phát hiện bạn trả lời quá nhanh liên tiếp (${this.fastStreak} câu). Hãy làm chậm lại để tránh bị nghi ngờ gian lận.`
+          };
+        }
+        if (isFast && this.fastStreak >= 2) {
+          return {
+            suspicious: true,
+            level: 'medium',
+            message: `Bạn trả lời khá nhanh (${elapsed.toFixed(1)}s). Hãy suy nghĩ kỹ hơn nhé!`
+          };
+        }
+        return { suspicious: false, elapsed };
+      },
+      reset() {
+        this.fastStreak = 0;
+        this.totalFast = 0;
+        this.flagged = false;
+        this._start = null;
+      }
+    };
+
     // =========================================================================
     // 1. WEB AUDIO API SOUND EFFECTS
     // =========================================================================
@@ -872,7 +951,8 @@
 
       if (authMode === 'register') {
         const name = f.displayName.value.trim();
-        if (name.length < 2) return authError('Tên nhân vật cần ít nhất 2 ký tự.');
+        const nameCheck = isValidName(name);
+        if (!nameCheck.ok) return authError(nameCheck.reason);
         if (password !== f.confirm.value) return authError('Hai lần nhập mật khẩu chưa khớp.');
         pendingProfile = { username, name, element: f.element.value, skin: f.skin.value };
       }
@@ -947,7 +1027,8 @@
     function saveCharacter(e) {
       e.preventDefault();
       const name = e.target.displayName.value.trim();
-      if (name.length < 2) return showToast('Tên nhân vật cần ít nhất 2 ký tự.', 'amber');
+      const nameCheck = isValidName(name);
+      if (!nameCheck.ok) return showToast(nameCheck.reason, 'error');
       Object.assign(profile, { name, element: e.target.element.value, skin: e.target.skin.value, frame: e.target.frame.value });
       saveStats();
       showToast('Đã lưu nhân vật!', 'success');
@@ -1087,6 +1168,8 @@
         essayDraftText: '',
         locked: false
       };
+      SPEED_BOT.reset();
+      if (state.questions[0]) SPEED_BOT.startQuestion(state.questions[0]);
       render();
     }
 
@@ -1125,6 +1208,10 @@
       const ok = isRight(q, idx);
       state.answers[q.id] = { isCorrect: ok, userVal: idx, correctVal: q.correct };
       state.locked = true;
+      const speedResult = SPEED_BOT.checkAnswer();
+      if (speedResult.suspicious) {
+        showToast(speedResult.message, speedResult.level === 'high' ? 'error' : 'amber');
+      }
       mark(q.id, ok); bumpStreak(ok);
       if (ok && state.timed) addXP(timeLeft);
       if (state.exam) return nextQuestion();
@@ -1163,6 +1250,10 @@
       const allOk = right === q.statements.length;
       state.answers[q.id] = { isCorrect: allOk, rightCount: right, totalSub: q.statements.length, subDetails };
       state.locked = true;
+      const speedResult = SPEED_BOT.checkAnswer();
+      if (speedResult.suspicious) {
+        showToast(speedResult.message, speedResult.level === 'high' ? 'error' : 'amber');
+      }
       mark(q.id, allOk); bumpStreak(allOk);
       if (!state.scoredIds[q.id]) {
         state.scoredIds[q.id] = true;
@@ -1192,6 +1283,10 @@
       const ok = Number(val) === Number(q.answer); // "30abc" không còn được tính là đúng
       state.answers[q.id] = { isCorrect: ok, userVal: inp.value.trim(), correctVal: q.answer };
       state.locked = true;
+      const speedResult = SPEED_BOT.checkAnswer();
+      if (speedResult.suspicious) {
+        showToast(speedResult.message, speedResult.level === 'high' ? 'error' : 'amber');
+      }
       mark(q.id, ok); bumpStreak(ok);
       if (state.exam) return nextQuestion();
       if (!state.scoredIds[q.id]) {
@@ -1242,6 +1337,7 @@
         if (q.type === 'essay') state.essayRevealed = true;
       } else {
         state.locked = false;
+        SPEED_BOT.startQuestion(q);
       }
     }
     function goToQuestion(i) {
@@ -1267,6 +1363,7 @@
         else {
           state.currentIndex++;
           state.hidden = []; state.tfDraft = {}; state.essayRevealed = false; state.essayDraftText = ''; state.locked = false;
+          SPEED_BOT.startQuestion(state.questions[state.currentIndex]);
         }
         render();
       } else finishSession();
