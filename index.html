@@ -870,3 +870,617 @@
   </script>
 </body>
 </html>
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bánh Bao File Đáp Án - Đăng nhập, Nhân vật & BXH</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --accent: #ea580c;
+      --accent-hover: #c2410c;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --gold-bg: #fffbeb;
+      --gold-border: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .social-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 18px;
+      background: #fff7ed;
+      border-bottom: 2px solid #fdba74;
+    }
+
+    .social-left,
+    .social-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button {
+      cursor: pointer;
+      padding: 7px 13px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: var(--text);
+      font-weight: 500;
+      transition: background 0.15s ease, transform 0.05s ease;
+    }
+
+    button:hover {
+      background: #f1f5f9;
+    }
+
+    button:active {
+      transform: scale(0.99);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .container {
+      max-width: 820px;
+      margin: 20px auto;
+      padding: 0 14px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
+
+    @media (min-width: 760px) {
+      .container.two-col {
+        grid-template-columns: 1.15fr 0.85fr;
+        align-items: start;
+      }
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    .panel h2,
+    .panel h3 {
+      margin-top: 0;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .option-btn {
+      display: block;
+      width: 100%;
+      text-align: left;
+      margin-bottom: 8px;
+      padding: 10px 12px;
+    }
+
+    .feedback {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-weight: 500;
+      display: none;
+    }
+
+    .feedback.ok {
+      display: block;
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .feedback.err {
+      display: block;
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .leaderboard-panel {
+      background: var(--gold-bg);
+      border: 1px solid var(--gold-border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+
+    .rank-summary {
+      background: #fef3c7;
+      border: 1px solid #fcd34d;
+      padding: 8px 12px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      font-size: 0.94rem;
+    }
+
+    .leaderboard-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .leaderboard-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 11px;
+      border-bottom: 1px dashed #fcd34d;
+    }
+
+    .leaderboard-item:last-child {
+      border-bottom: none;
+    }
+
+    .leaderboard-item.is-me {
+      background: #fde047;
+      font-weight: 700;
+      border-radius: 8px;
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1000;
+    }
+
+    .modal.open {
+      display: flex;
+    }
+
+    .modal-content {
+      background: #ffffff;
+      padding: 20px;
+      border-radius: 14px;
+      width: 100%;
+      max-width: 380px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+    }
+
+    input[type="text"],
+    select {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.96rem;
+    }
+
+    .char-preview {
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      border-radius: 10px;
+      padding: 12px;
+      text-align: center;
+      font-weight: 600;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <header class="social-bar">
+    <div class="social-left">
+      <strong id="auth-status">Chưa đăng nhập</strong>
+    </div>
+    <div class="social-actions">
+      <button id="btn-login" class="primary">Đăng nhập</button>
+      <button id="btn-open-char" style="display: none;">Tạo / Sửa nhân vật</button>
+      <button id="btn-toggle-lb">Ẩn / Hiện BXH</button>
+      <button id="btn-logout" style="display: none;">Đăng xuất</button>
+    </div>
+  </header>
+
+  <main id="main-container" class="container two-col">
+    <section class="panel">
+      <h2>🥟 Khu vực Trả lời & Tính điểm</h2>
+      <p class="muted">
+        Chọn đáp án đúng để cộng điểm vào hồ sơ nhân vật và cạnh tranh trên bảng xếp hạng.
+      </p>
+
+      <div id="question-box">
+        <p><strong id="q-title">Câu 1:</strong> <span id="q-text">Đang tải...</span></p>
+        <div id="q-options"></div>
+        <div id="q-feedback" class="feedback"></div>
+      </div>
+
+      <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 16px 0;" />
+
+      <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+        <button id="btn-next-q" class="primary">Câu hỏi tiếp theo</button>
+        <button id="btn-bonus-15">+15 điểm thưởng</button>
+        <button id="btn-reset-all">Reset dữ liệu mẫu</button>
+      </div>
+    </section>
+
+    <aside id="leaderboard-panel" class="leaderboard-panel">
+      <h3>🏆 Bảng Xếp Hạng Cạnh Tranh</h3>
+      <div id="my-rank-summary" class="rank-summary"></div>
+      <ol id="leaderboard-list" class="leaderboard-list"></ol>
+    </aside>
+  </main>
+
+  <div id="char-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="char-modal-title">
+    <div class="modal-content">
+      <h3 id="char-modal-title">Tạo / Chỉnh sửa nhân vật</h3>
+
+      <div id="char-preview" class="char-preview">🥟 Bánh Bao Hấp — Tân Thủ</div>
+
+      <div>
+        <label for="char-name"><strong>Tên nhân vật:</strong></label>
+        <input type="text" id="char-name" maxlength="20" placeholder="VD: Bánh Bao Thần Tốc" />
+      </div>
+
+      <div>
+        <label for="char-avatar"><strong>Hệ nhân vật:</strong></label>
+        <select id="char-avatar">
+          <option value="bao_steam">🥟 Bánh Bao Hấp</option>
+          <option value="bao_fried">🍤 Bánh Bao Chiên</option>
+          <option value="bao_ninja">🥷 Bánh Bao Ninja</option>
+          <option value="bao_mage">🧙 Bánh Bao Pháp Sư</option>
+        </select>
+      </div>
+
+      <div class="modal-actions">
+        <button id="btn-close-char">Đóng</button>
+        <button id="btn-save-char" class="primary">Lưu nhân vật</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PLAYERS_STORAGE_KEY = "banhbao_players_v2";
+    const SESSION_STORAGE_KEY = "banhbao_session_uid_v2";
+
+    const AVATAR_LABELS = {
+      bao_steam: "🥟 Bánh Bao Hấp",
+      bao_fried: "🍤 Bánh Bao Chiên",
+      bao_ninja: "🥷 Bánh Bao Ninja",
+      bao_mage: "🧙 Bánh Bao Pháp Sư"
+    };
+
+    const SEED_PLAYERS = [
+      { uid: "rival_1", characterName: "Bánh Bao Chí Tôn", avatar: "bao_mage", score: 140 },
+      { uid: "rival_2", characterName: "Ninja Nhân Thịt", avatar: "bao_ninja", score: 95 },
+      { uid: "rival_3", characterName: "Bao Chiên Giòn Rụm", avatar: "bao_fried", score: 60 },
+      { uid: "rival_4", characterName: "Cục Bột Dễ Thương", avatar: "bao_steam", score: 30 }
+    ];
+
+    const QUESTIONS = [
+      {
+        text: "Định dạng nào thường dùng để lưu dữ liệu cấu trúc dạng cặp khóa-giá trị trong web?",
+        options: ["JSON", "MP4", "PNG", "WAV"],
+        correctIndex: 0,
+        points: 20
+      },
+      {
+        text: "Thành phần nào trên trình duyệt lưu dữ liệu bền vững ngay cả khi đóng tab?",
+        options: ["sessionStorage", "localStorage", "Clipboard", "History API"],
+        correctIndex: 1,
+        points: 20
+      },
+      {
+        text: "Thuộc tính CSS nào giúp chia bố cục dạng lưới theo hàng và cột?",
+        options: ["z-index", "grid-template-columns", "text-decoration", "white-space"],
+        correctIndex: 1,
+        points: 25
+      }
+    ];
+
+    let currentQuestionIdx = 0;
+    let answeredCurrent = false;
+
+    const authStatusEl = document.getElementById("auth-status");
+    const btnLogin = document.getElementById("btn-login");
+    const btnLogout = document.getElementById("btn-logout");
+    const btnOpenChar = document.getElementById("btn-open-char");
+    const btnToggleLb = document.getElementById("btn-toggle-lb");
+    const charModal = document.getElementById("char-modal");
+    const charNameInput = document.getElementById("char-name");
+    const charAvatarSelect = document.getElementById("char-avatar");
+    const charPreviewEl = document.getElementById("char-preview");
+    const btnCloseChar = document.getElementById("btn-close-char");
+    const btnSaveChar = document.getElementById("btn-save-char");
+    const lbPanel = document.getElementById("leaderboard-panel");
+    const lbListEl = document.getElementById("leaderboard-list");
+    const myRankSummaryEl = document.getElementById("my-rank-summary");
+    const mainContainer = document.getElementById("main-container");
+
+    const qTitleEl = document.getElementById("q-title");
+    const qTextEl = document.getElementById("q-text");
+    const qOptionsEl = document.getElementById("q-options");
+    const qFeedbackEl = document.getElementById("q-feedback");
+    const btnNextQ = document.getElementById("btn-next-q");
+    const btnBonus15 = document.getElementById("btn-bonus-15");
+    const btnResetAll = document.getElementById("btn-reset-all");
+
+    function loadPlayers() {
+      const raw = localStorage.getItem(PLAYERS_STORAGE_KEY);
+      if (!raw) {
+        localStorage.setItem(PLAYERS_STORAGE_KEY, JSON.stringify(SEED_PLAYERS));
+        return [...SEED_PLAYERS];
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [...SEED_PLAYERS];
+      } catch {
+        return [...SEED_PLAYERS];
+      }
+    }
+
+    function savePlayers(list) {
+      localStorage.setItem(PLAYERS_STORAGE_KEY, JSON.stringify(list));
+    }
+
+    function getCurrentUid() {
+      return localStorage.getItem(SESSION_STORAGE_KEY);
+    }
+
+    function setCurrentUid(uid) {
+      if (uid) {
+        localStorage.setItem(SESSION_STORAGE_KEY, uid);
+      } else {
+        localStorage.removeItem(SESSION_STORAGE_KEY);
+      }
+    }
+
+    function updateCharPreview() {
+      const avatarText = AVATAR_LABELS[charAvatarSelect.value] || "🥟 Bánh Bao Hấp";
+      const nameText = charNameInput.value.trim() || "Tên nhân vật";
+      charPreviewEl.textContent = `${avatarText} — ${nameText}`;
+    }
+
+    function openCharacterModal() {
+      const uid = getCurrentUid();
+      if (!uid) {
+        alert("Vui lòng đăng nhập trước khi tạo nhân vật.");
+        return;
+      }
+      const me = loadPlayers().find((p) => p.uid === uid);
+      charNameInput.value = me?.characterName || "";
+      charAvatarSelect.value = me?.avatar || "bao_steam";
+      updateCharPreview();
+      charModal.classList.add("open");
+      charNameInput.focus();
+    }
+
+    function closeCharacterModal() {
+      charModal.classList.remove("open");
+    }
+
+    function addPlayerScore(points) {
+      const uid = getCurrentUid();
+      if (!uid) {
+        alert("Bạn cần đăng nhập để lưu điểm lên bảng xếp hạng.");
+        return false;
+      }
+      const players = loadPlayers();
+      let me = players.find((p) => p.uid === uid);
+      if (!me) {
+        me = {
+          uid,
+          characterName: "Người Chơi Bánh Bao",
+          avatar: "bao_steam",
+          score: 0
+        };
+        players.push(me);
+      }
+      me.score = Math.max(0, (Number(me.score) || 0) + Number(points || 0));
+      savePlayers(players);
+      renderAll();
+      return true;
+    }
+
+    function renderQuestion() {
+      const q = QUESTIONS[currentQuestionIdx];
+      answeredCurrent = false;
+      qTitleEl.textContent = `Câu ${currentQuestionIdx + 1}/${QUESTIONS.length}:`;
+      qTextEl.textContent = q.text;
+      qFeedbackEl.className = "feedback";
+      qFeedbackEl.textContent = "";
+      qOptionsEl.innerHTML = "";
+
+      q.options.forEach((optText, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "option-btn";
+        btn.textContent = `${String.fromCharCode(65 + idx)}. ${optText}`;
+        btn.addEventListener("click", () => handleSelectOption(idx));
+        qOptionsEl.appendChild(btn);
+      });
+    }
+
+    function handleSelectOption(selectedIdx) {
+      if (answeredCurrent) return;
+      const q = QUESTIONS[currentQuestionIdx];
+      answeredCurrent = true;
+
+      if (selectedIdx === q.correctIndex) {
+        const saved = addPlayerScore(q.points);
+        qFeedbackEl.className = "feedback ok";
+        qFeedbackEl.textContent = saved
+          ? `Chính xác! Bạn nhận được +${q.points} điểm.`
+          : `Chính xác! (Đăng nhập để cộng +${q.points} điểm vào BXH.)`;
+      } else {
+        const correctLetter = String.fromCharCode(65 + q.correctIndex);
+        qFeedbackEl.className = "feedback err";
+        qFeedbackEl.textContent = `Chưa đúng. Đáp án đúng là ${correctLetter}: ${q.options[q.correctIndex]}.`;
+      }
+    }
+
+    function renderAll() {
+      const uid = getCurrentUid();
+      const sorted = loadPlayers().sort((a, b) => (b.score || 0) - (a.score || 0));
+      const me = sorted.find((p) => p.uid === uid) || null;
+
+      if (!uid) {
+        authStatusEl.textContent = "Trạng thái: Chưa đăng nhập";
+        btnLogin.style.display = "inline-block";
+        btnLogout.style.display = "none";
+        btnOpenChar.style.display = "none";
+      } else {
+        const info = me
+          ? `${AVATAR_LABELS[me.avatar] || ""} ${me.characterName} • ${me.score || 0} điểm`
+          : "Tài khoản mới • Chưa tạo nhân vật";
+        authStatusEl.textContent = `Xin chào: ${info}`;
+        btnLogin.style.display = "none";
+        btnLogout.style.display = "inline-block";
+        btnOpenChar.style.display = "inline-block";
+      }
+
+      lbListEl.innerHTML = "";
+      let myRank = null;
+
+      sorted.forEach((player, index) => {
+        const rank = index + 1;
+        const isMe = Boolean(uid && player.uid === uid);
+        if (isMe) myRank = rank;
+
+        const badge = rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : `#${rank}`;
+        const li = document.createElement("li");
+        li.className = `leaderboard-item ${isMe ? "is-me" : ""}`;
+
+        const leftSpan = document.createElement("span");
+        leftSpan.textContent = `${badge} ${AVATAR_LABELS[player.avatar] || ""} ${player.characterName || "Ẩn danh"}`;
+
+        const rightSpan = document.createElement("span");
+        rightSpan.textContent = `${player.score || 0} điểm`;
+
+        li.appendChild(leftSpan);
+        li.appendChild(rightSpan);
+        lbListEl.appendChild(li);
+      });
+
+      if (uid && me) {
+        myRankSummaryEl.textContent = `Hạng của bạn: #${myRank}/${sorted.length} — Tổng điểm: ${me.score || 0}`;
+      } else if (uid && !me) {
+        myRankSummaryEl.textContent = "Bạn đã đăng nhập. Hãy tạo nhân vật và trả lời câu hỏi để ghi điểm!";
+      } else {
+        myRankSummaryEl.textContent = "Bấm 'Đăng nhập' ở thanh trên để tạo nhân vật và đua top bảng xếp hạng.";
+      }
+    }
+
+    btnLogin.addEventListener("click", () => {
+      const demoUid = "player_demo_01";
+      setCurrentUid(demoUid);
+      const exists = loadPlayers().some((p) => p.uid === demoUid);
+      renderAll();
+      if (!exists) {
+        openCharacterModal();
+      }
+    });
+
+    btnLogout.addEventListener("click", () => {
+      setCurrentUid(null);
+      renderAll();
+    });
+
+    btnOpenChar.addEventListener("click", openCharacterModal);
+    btnCloseChar.addEventListener("click", closeCharacterModal);
+
+    charModal.addEventListener("click", (e) => {
+      if (e.target === charModal) closeCharacterModal();
+    });
+
+    charNameInput.addEventListener("input", updateCharPreview);
+    charAvatarSelect.addEventListener("change", updateCharPreview);
+
+    btnSaveChar.addEventListener("click", () => {
+      const uid = getCurrentUid();
+      if (!uid) return;
+      const name = charNameInput.value.trim();
+      const avatar = charAvatarSelect.value;
+
+      if (name.length < 2) {
+        alert("Tên nhân vật cần ít nhất 2 ký tự.");
+        charNameInput.focus();
+        return;
+      }
+
+      const players = loadPlayers();
+      const idx = players.findIndex((p) => p.uid === uid);
+      if (idx >= 0) {
+        players[idx] = { ...players[idx], characterName: name, avatar };
+      } else {
+        players.push({ uid, characterName: name, avatar, score: 0 });
+      }
+      savePlayers(players);
+      closeCharacterModal();
+      renderAll();
+    });
+
+    btnToggleLb.addEventListener("click", () => {
+      const hidden = lbPanel.style.display === "none";
+      lbPanel.style.display = hidden ? "block" : "none";
+      mainContainer.classList.toggle("two-col", hidden);
+    });
+
+    btnNextQ.addEventListener("click", () => {
+      currentQuestionIdx = (currentQuestionIdx + 1) % QUESTIONS.length;
+      renderQuestion();
+    });
+
+    btnBonus15.addEventListener("click", () => {
+      addPlayerScore(15);
+    });
+
+    btnResetAll.addEventListener("click", () => {
+      localStorage.removeItem(PLAYERS_STORAGE_KEY);
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+      currentQuestionIdx = 0;
+      renderQuestion();
+      renderAll();
+    });
+
+    renderQuestion();
+    renderAll();
+  </script>
+</body>
+</html>
