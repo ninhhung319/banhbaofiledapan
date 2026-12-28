@@ -773,7 +773,7 @@
         weekKey: weekKey(), weekRp: weekRp(), frame: profile.frame || 'none' };
       // Thông tin hiện trên hồ sơ công khai: KHÔNG đưa tên đăng nhập hay câu sai vào đây
       if (sendCard) data.card = { done: stats.completedIds.length, best: stats.bestStreak,
-        days: stats.days?.count || 0, last: stats.days?.last || '' };
+        days: stats.days?.count || 0, last: stats.days?.last || '', on: !document.hidden && !leaving, seen: Date.now() };
       return data;
     }
     async function pushToServer() {
@@ -869,6 +869,7 @@
           () => showToast('Không tải được bảng xếp hạng.', 'error'));
         authBusy = false;
         render();
+        leaving = false; beat();
         showToast(`Chào mừng ${profile.name}!`, 'success');
       } catch (e) {
         authBusy = false;
@@ -879,6 +880,7 @@
     async function logout() {
       SoundFX.click();
       authMode = 'login';
+      leaving = true; // ghi trạng thái ngoại tuyến trước khi thoát
       await pushToServer();
       await auth.signOut();
     }
@@ -1250,7 +1252,7 @@
       const week = lbTab === 'week', source = week ? weekBoard : board;
       const tabs = `<div class="grid grid-cols-2 gap-2 mb-3">${[['all', 'Tổng'], ['week', 'Tuần này']].map(([k, t]) => `<button onclick="setLbTab('${k}')" class="py-2 rounded-xl text-sm font-bold ${lbTab === k ? 'btn-bun' : 'bg-slate-800'}">${t}</button>`).join('')}</div>`;
       if (!source) return '<section id="leaderboard" class="glass-card rounded-2xl p-5 text-sm text-slate-400">Đang tải bảng xếp hạng…</section>';
-      const rows = source.map(a => ({ id: a.id, frame: a.frame, score: week ? Number(a.weekRp) || 0 : Number(a.rp) || 0, name: String(a.name), element: a.element, skin: a.skin, xp: Number(a.xp) || 0, rp: Number(a.rp) || 0, me: a.id === currentUser }))
+      const rows = source.map(a => ({ id: a.id, card: a.card, frame: a.frame, score: week ? Number(a.weekRp) || 0 : Number(a.rp) || 0, name: String(a.name), element: a.element, skin: a.skin, xp: Number(a.xp) || 0, rp: Number(a.rp) || 0, me: a.id === currentUser }))
         .sort((a, b) => b.score - a.score || b.xp - a.xp);
       const myRank = rows.findIndex(r => r.me) + 1;
       return `
@@ -1265,7 +1267,7 @@
             <li><button type="button" data-id="${esc(r.id)}" onclick="openPlayer(this.dataset.id)" class="w-full text-left flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-white/10 ${r.me ? 'bg-amber-400/20 border border-amber-300/50' : 'bg-black/20'}">
               <span class="w-8 text-center font-black text-slate-300">${['🥇','🥈','🥉'][i] || '#' + (i + 1)}</span>
               <span class="w-9 h-9 shrink-0 rounded-lg" style="${frameStyle(r.frame)}">${bunSVG(r)}</span>
-              <span class="flex-1 min-w-0"><span class="block truncate text-sm font-semibold">${esc(r.name)}</span><span class="block text-xs font-bold" style="color:${rankOf(r.rp).color}">${rankOf(r.rp).full}</span></span>
+              <span class="flex-1 min-w-0"><span class="block truncate text-sm font-semibold">${esc(r.name)}</span><span class="block text-xs font-bold" style="color:${rankOf(r.rp).color}">${rankOf(r.rp).full}</span>${statusLine(r, r.id)}</span>
               <span class="w-7 h-8 shrink-0">${rankBadge(r.rp)}</span>
               <span class="text-right"><span class="block text-sm font-black text-white">${r.score} RP</span><span class="block text-xs text-amber-300">${r.xp} XP</span></span>
             </button></li>`).join('')}
@@ -1737,7 +1739,7 @@
 
     const num = x => Number(x) || 0;
     function publicStats(p) {
-      const c = p.card;
+      const c = p.card?.done === undefined ? null : p.card; // chỉ có trạng thái online thì coi như chưa có chỉ số
       const alive = c && (c.last === today() || c.last === today(-1));
       return { rp: num(p.rp), xp: num(p.xp), week: p.weekKey === weekKey() ? num(p.weekRp) : 0,
         done: c ? num(c.done) : null, best: c ? num(c.best) : null, days: c ? (alive ? num(c.days) : 0) : null, allDays: num(c?.days) };
@@ -1757,6 +1759,7 @@
         <section class="glass-card rounded-3xl p-6 text-center space-y-3">
           <div class="w-36 h-36 mx-auto p-2 rounded-3xl" style="${frameStyle(p.frame)}">${bunSVG(p)}</div>
           <h2 class="text-2xl font-black text-white break-words">${name}</h2>
+          <div id="player-status">${statusLine(p, viewing.id)}</div>
           <p class="text-sm text-slate-400">${ELEMENTS[elementOf(p)].label} • Skin ${SKINS[skinOf(p)].label}</p>
           <div class="flex items-center justify-center gap-3">
             <div class="w-14 h-14">${rankBadge(s.rp)}</div>
@@ -1782,7 +1785,7 @@
       playerQuery = '';
       show('players');
       try {
-        players = (await db.collection('players').orderBy('rp', 'desc').limit(300).get()).docs.map(d => ({ id: d.id, ...d.data() }));
+        await loadPlayers();
       } catch (e) { return showToast('Không tải được danh sách người chơi.', 'error'); }
       if (state.view === 'players') paintPlayers();
     }
@@ -1790,12 +1793,13 @@
     const plain = x => String(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().trim();
     function playerRows() {
       if (!players) return '<p class="text-sm text-slate-400">Đang tải…</p>';
-      const list = players.filter(p => plain(p.name).includes(plain(playerQuery)));
+      const list = players.filter(p => plain(p.name).includes(plain(playerQuery)))
+        .sort((a, b) => presence(b, b.id).online - presence(a, a.id).online || num(b.rp) - num(a.rp));
       return list.map(p => `
         <button type="button" data-id="${esc(p.id)}" onclick="openPlayer(this.dataset.id)" class="glass-card w-full text-left rounded-xl p-3 flex items-center gap-3">
           <span class="w-11 h-11 shrink-0 rounded-lg" style="${frameStyle(p.frame)}">${bunSVG(p)}</span>
           <span class="flex-1 min-w-0"><span class="block truncate font-semibold">${esc(p.name)}${p.id === currentUser ? ' (bạn)' : ''}</span>
-            <span class="block text-xs font-bold" style="color:${rankOf(num(p.rp)).color}">${rankOf(num(p.rp)).full}</span></span>
+            <span class="block text-xs font-bold" style="color:${rankOf(num(p.rp)).color}">${rankOf(num(p.rp)).full}</span>${statusLine(p, p.id)}</span>
           <span class="text-sm font-black text-white">${num(p.rp)} RP</span>
         </button>`).join('') || '<p class="text-sm text-slate-400">Không tìm thấy ai.</p>';
     }
@@ -1808,6 +1812,52 @@
         <input type="search" class="field" placeholder="Tìm theo tên nhân vật…" aria-label="Tìm người chơi" value="${esc(playerQuery)}" oninput="playerQuery=this.value;paintPlayers()">
         <div id="player-list" class="space-y-2">${playerRows()}</div>`);
     }
+
+    // ----- Trạng thái hoạt động -----
+    // Mỗi lần báo là 1 lượt ghi Firestore; giảm BEAT_MS thì chính xác hơn nhưng tốn hạn mức hơn
+    const BEAT_MS = 2 * 60000, ONLINE_MS = 5 * 60000;
+    let leaving = false; // đang đăng xuất
+
+    async function beat(on = !document.hidden) {
+      if (!currentUser || !sendCard) return;
+      try { await db.collection('players').doc(currentUser).update({ 'card.on': on, 'card.seen': Date.now() }); }
+      catch (e) {} // mất mạng thì bỏ qua, lần sau báo lại
+    }
+    function presence(p, id) {
+      if (id === currentUser) return { online: true, text: 'Đang hoạt động' };
+      const c = p?.card, seen = Number(c?.seen) || 0;
+      if (!seen) return { online: false, text: 'Không hoạt động' };
+      const min = Math.max(0, Math.floor((Date.now() - seen) / 60000));
+      if (c.on && Date.now() - seen < ONLINE_MS) return { online: true, text: 'Đang hoạt động' };
+      const ago = min < 1 ? 'vừa xong' : min < 60 ? `${min} phút trước` : min < 1440 ? `${Math.floor(min / 60)} giờ trước` : `${Math.floor(min / 1440)} ngày trước`;
+      return { online: false, text: `Hoạt động ${ago}` };
+    }
+    function statusLine(p, id) {
+      const st = presence(p, id);
+      return `<span class="inline-flex items-center gap-1.5 text-xs font-semibold ${st.online ? 'text-emerald-400' : 'text-slate-500'}">
+        <span class="w-2.5 h-2.5 rounded-full ${st.online ? 'bg-emerald-400' : 'bg-slate-600'}"></span>${st.text}</span>`;
+    }
+    async function loadPlayers() {
+      players = (await db.collection('players').orderBy('rp', 'desc').limit(300).get()).docs.map(d => ({ id: d.id, ...d.data() }));
+    }
+    document.addEventListener('visibilitychange', () => beat());
+    window.addEventListener('pagehide', () => beat(false));
+    setInterval(() => { if (!document.hidden) beat(); }, BEAT_MS);
+    // làm mới phần trạng thái đang hiển thị, không tải lại cả trang
+    let ticks = 0;
+    setInterval(async () => {
+      if (!currentUser || document.hidden) return;
+      ticks++;
+      refreshBoard();
+      try {
+        if (state.view === 'players') { if (ticks % 2 === 0) await loadPlayers(); paintPlayers(); }
+        if (state.view === 'player' && viewing.id !== currentUser) {
+          const shown = viewing, snap = await db.collection('players').doc(shown.id).get();
+          const el = document.getElementById('player-status');
+          if (viewing === shown && snap.exists) { shown.data = snap.data(); if (el) el.innerHTML = statusLine(shown.data, shown.id); }
+        }
+      } catch (e) {}
+    }, 60000);
 
     // ----- Rương quà -----
     const chestReady = () => stats.chestReady === today() && stats.chestOpened !== today();
