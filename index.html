@@ -1312,6 +1312,8 @@
 
           ${renderMenu()}
 
+          ${accountCode()}
+
           ${renderExtras()}
 
           <!-- Subject Switcher -->
@@ -1700,8 +1702,7 @@
     function framePicker(c) {
       const owned = ['none', ...(stats.frames || [])];
       return `<label class="block space-y-1.5"><span class="text-sm font-semibold text-slate-300">Khung tên (mở từ rương quà)</span>
-        <select name="frame" class="field">${owned.map(k => `<option value="${k}" ${c.frame === k ? 'selected' : ''}>${FRAMES[k]?.[0] || k}</option>`).join('')}</select></label>
-        <p class="text-[11px] text-slate-500 break-all">Mã tài khoản: ${currentUser || ''}</p>`;
+        <select name="frame" class="field">${owned.map(k => `<option value="${k}" ${c.frame === k ? 'selected' : ''}>${FRAMES[k]?.[0] || k}</option>`).join('')}</select></label>`;
     }
     const frameStyle = k => Object.hasOwn(FRAMES, k) && k !== 'none' ? `box-shadow:0 0 0 2px ${FRAMES[k][1]},0 0 14px ${FRAMES[k][1]}` : '';
 
@@ -1894,6 +1895,19 @@
           <button onclick="deleteQuestion('${esc(x.id)}')" class="px-3 py-1.5 rounded-lg bg-rose-600/40 text-xs font-bold">Xoá</button></div>`).join('')}</div>`);
     }
 
+    async function copyCode() {
+      try { await navigator.clipboard.writeText(currentUser); showToast('Đã sao chép mã tài khoản!', 'success'); }
+      catch (e) { showToast('Không sao chép được, hãy bôi đen mã rồi nhấn Ctrl+C.', 'amber'); }
+    }
+    function accountCode() {
+      return `<section class="glass-card rounded-2xl p-4 flex flex-wrap items-center gap-3">
+        <div class="flex-1 min-w-0">
+          <div class="text-sm font-bold text-amber-300">🔑 Mã tài khoản ${isAdmin ? '(đang là quản trị)' : ''}</div>
+          <div class="text-sm font-mono text-white break-all select-all">${esc(currentUser)}</div>
+        </div>
+        <button onclick="copyCode()" class="btn-bun px-4 py-2 rounded-xl text-sm font-extrabold">Sao chép</button>
+      </section>`;
+    }
     function renderMenu() {
       const btn = (click, text, extra = 'bg-slate-800 hover:bg-slate-700') => `<button onclick="${click}" class="py-3 px-3 rounded-xl text-sm font-extrabold text-white ${extra}">${text}</button>`;
       return `<section class="grid grid-cols-2 sm:grid-cols-3 gap-2">
