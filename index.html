@@ -114,6 +114,27 @@
     #keys-dialog { margin:auto; border-radius:1.25rem; padding:1.25rem; width:min(92vw,22rem); background:#1c1934; color:#f1f5f9; border:1px solid rgba(255,255,255,.16); }
     #keys-dialog::backdrop { background:rgba(0,0,0,.6); }
     #keys-dialog kbd { background:rgba(255,255,255,.12); border-radius:6px; padding:1px 8px; font-weight:700; }
+
+    /* ===== Đồ hoạ: tiệm bánh bao đêm ===== */
+    .hero { position:relative; overflow:hidden; padding-top:3.75rem !important; }
+    .lanterns { position:absolute; top:0; left:0; width:100%; height:56px; pointer-events:none; }
+    .lantern { transform-box:fill-box; transform-origin:50% 0; animation:sway 3.6s ease-in-out infinite alternate; }
+    @keyframes sway { from { transform:rotate(-7deg); } to { transform:rotate(7deg); } }
+    .scene { width:8rem; flex-shrink:0; }
+    @media (min-width:640px) { .scene { width:13rem; } }
+    .steam { animation:steam 3s ease-in-out infinite; opacity:0; }
+    @keyframes steam { 0% { transform:translateY(12px); opacity:0; } 45% { opacity:.75; } 100% { transform:translateY(-16px); opacity:0; } }
+    .spark { animation:twinkle 2.4s ease-in-out infinite alternate; }
+    @keyframes twinkle { from { opacity:.15; } to { opacity:1; } }
+    .road { display:flex; overflow-x:auto; padding:.25rem 0 .5rem; }
+    .stop { flex:1 0 5rem; text-align:center; position:relative; font-size:.7rem; font-weight:800; }
+    .stop::before { content:''; position:absolute; top:1.6rem; left:-50%; width:100%; height:5px; background:rgba(255,255,255,.12); }
+    .stop:first-child::before { display:none; }
+    .stop.got::before { background:linear-gradient(90deg,#fbbf24,#fb923c); }
+    .stop i { display:block; position:relative; width:3rem; height:3.25rem; margin:0 auto .25rem; filter:grayscale(1) opacity(.4); }
+    .stop.got i { filter:none; }
+    .stop.now i { transform:scale(1.2); filter:drop-shadow(0 0 10px #fbbf24); }
+    body.focus-mode .lanterns, body.focus-mode .steam, body.focus-mode .spark { display:none; }
   </style>
 </head>
 <body class="text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500/40 selection:text-white">
@@ -1491,7 +1512,8 @@
           </nav>
 
           <!-- Header -->
-          <header class="glass-card rounded-3xl p-5 sm:p-7 flex items-center justify-between gap-4">
+          <header class="hero glass-card rounded-3xl p-5 sm:p-7 flex items-center justify-between gap-4">
+            ${lanterns()}
             <div class="space-y-3">
               <div class="text-orange-300 text-xs font-extrabold tracking-wide">ÔN TẬP CUỐI HỌC KÌ I</div>
               <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-white">
@@ -1507,7 +1529,7 @@
             </div>
             <div class="flex flex-col items-center gap-3">
               ${ring(pctAll)}
-              <div class="mascot hidden sm:block w-32 h-32 shrink-0">${bunSVG(me)}</div>
+              ${steamerScene(me)}
             </div>
           </header>
           <div class="shimmer" aria-hidden="true"></div>
@@ -1518,6 +1540,8 @@
           ${renderEvent()}
 
           ${renderRankCard()}
+
+          ${rankRoad()}
 
           ${renderMenu()}
 
@@ -1575,6 +1599,7 @@
               return `
                 <button onclick="startMode('${u.id}')" class="text-left glass-card rounded-2xl p-5 hover:border-indigo-400/60 hover:bg-indigo-950/20 transition group">
                   <div class="flex items-start justify-between gap-3">
+                    ${unitArt(u.id)}
                     <div class="flex-1 space-y-1.5">
                       <div class="flex items-center gap-2">
                         <span class="px-2.5 py-0.5 rounded-md ${isChem ? 'bg-sky-500/20 text-sky-300' : 'bg-amber-500/20 text-amber-300'} text-xs font-extrabold">${u.badge}</span>
@@ -2528,6 +2553,42 @@
     function ring(pct) {
       return `<div class="shrink-0 w-16 h-16 rounded-full grid place-items-center" role="img" aria-label="Đã làm ${pct}%" style="background:conic-gradient(#fbbf24 ${pct}%, rgba(255,255,255,.12) 0)">
         <span class="w-12 h-12 rounded-full grid place-items-center bg-slate-900 text-xs font-black text-white">${pct}%</span></div>`;
+    }
+
+    // ===== Đồ hoạ SVG =====
+    function lanterns() {
+      return `<svg class="lanterns" viewBox="0 0 400 56" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+        <path d="M0 4 Q100 24 200 8 T400 6" fill="none" stroke="#b45309" stroke-width="1.5"/>
+        ${[30, 95, 160, 240, 305, 370].map((x, i) => `<g transform="translate(${x} ${[10, 14, 10, 8, 10, 8][i]})"><g class="lantern" style="animation-delay:-${i * .7}s">
+          <path d="M0 0v8" stroke="#b45309"/><ellipse cy="20" rx="11" ry="12" fill="${i % 2 ? '#fb923c' : '#ef4444'}"/>
+          <path d="M-5 10Q-9 20 -5 30M5 10Q9 20 5 30" fill="none" stroke="#fde68a" opacity=".6"/>
+          <path d="M-6 8h12M-6 32h12" stroke="#fbbf24" stroke-width="3"/><path d="M0 34v7" stroke="#fbbf24" stroke-width="2"/></g></g>`).join('')}
+      </svg>`;
+    }
+    function steamerScene(me) {
+      return `<div class="scene" aria-hidden="true"><svg viewBox="0 0 200 200">
+        <circle cx="100" cy="90" r="78" fill="#fbbf24" opacity=".10"/><circle cx="100" cy="90" r="58" fill="#fbbf24" opacity=".10"/>
+        ${[[22, 50, 'H₂O'], [178, 44, 'ABC'], [20, 118, 'NaCl'], [180, 112, 'e⁻']].map(([x, y, t], i) => `<text class="spark" style="animation-delay:-${i * .6}s" x="${x}" y="${y}" text-anchor="middle" font-size="13" font-weight="800" fill="#fde68a">${t}</text>`).join('')}
+        ${[70, 100, 130].map((x, i) => `<path class="steam" style="animation-delay:-${i}s" d="M${x} 52c-12-10 12-18 0-30s6-14 2-20" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`).join('')}
+        <ellipse cx="100" cy="150" rx="80" ry="18" fill="#7c4a1e"/>
+        <svg x="45" y="55" width="110" height="105">${bunSVG(me)}</svg>
+        <path d="M20 150c0 24 160 24 160 0v26c0 26-160 26-160 0z" fill="#d99a4e" stroke="#7c4a1e" stroke-width="3"/>
+        <path d="M20 163c0 24 160 24 160 0" fill="none" stroke="#7c4a1e" stroke-width="3"/>
+        <path d="M45 166v22M72 171v23M100 173v23M128 171v23M155 166v22" stroke="#a86a2c" stroke-width="3"/>
+      </svg></div>`;
+    }
+    const UNIT_ART = {
+      mcq: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor"/>',
+      tf: '<path d="M3 12l4 4 6-8M15 9l6 6M21 9l-6 6"/>',
+      short: '<path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4"/>',
+      essay: '<rect x="3" y="7" width="14" height="13" rx="2"/><path d="M7 4h12a2 2 0 012 2v10"/>'
+    };
+    const unitArt = id => `<svg class="w-10 h-10 shrink-0 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${UNIT_ART[id]}</svg>`;
+    function rankRoad() {
+      const now = rankOf(stats.rp).i;
+      return `<section class="deco glass-card rounded-2xl p-4"><h2 class="text-sm font-black text-white mb-2">Đường leo rank</h2>
+        <div class="road">${RANKS.map((r, i) => `<div class="stop ${i <= now ? 'got' : ''} ${i === now ? 'now' : ''}" style="color:${r.color}">
+          <i>${rankBadge(r.min)}</i>${r.name}<div class="text-slate-400">${r.min} RP</div></div>`).join('')}</div></section>`;
     }
 
     if (auth) auth.onAuthStateChanged(onUser);
