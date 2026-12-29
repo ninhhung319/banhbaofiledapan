@@ -180,6 +180,19 @@
     body.focus-mode .fly { display:none; }
     body.focus-mode.streak-hot #app { filter:none; }
     @media (prefers-reduced-motion: reduce) { .fly { display:none; } }
+
+    /* ===== Nền tự chọn + hiệu ứng theo chế độ ===== */
+    #amb { position:fixed; inset:0; overflow:hidden; pointer-events:none; z-index:-1; }
+    #amb span { position:absolute; top:-8vh; animation:fall linear infinite; opacity:.75; }
+    #amb.up span { top:105vh; animation-name:soar; }
+    @keyframes fall { to { transform:translate(8vw,118vh) rotate(360deg); } }
+    @keyframes soar { to { transform:translate(-6vw,-118vh); } }
+    body[data-amb]:not([data-amb="fly"]) .fly { display:none; }
+    body[data-mode]::after { content:''; position:fixed; inset:0; pointer-events:none; z-index:30; box-shadow:inset 0 0 70px -10px var(--mode); animation:breathe 3s ease-in-out infinite alternate; }
+    @keyframes breathe { from { opacity:.3; } to { opacity:.9; } }
+    body.focus-mode #amb, body.focus-mode::after { display:none; }
+    .mode-banner { position:fixed; left:0; right:0; top:38%; z-index:95; text-align:center; font-size:2rem; font-weight:900; color:#fff; text-shadow:0 0 24px var(--mode),0 0 8px var(--mode); pointer-events:none; }
+    @media (prefers-reduced-motion: reduce) { #amb { display:none; } }
   </style>
 </head>
 <body class="text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500/40 selection:text-white">
@@ -1637,6 +1650,7 @@
           <section class="glass-card rounded-2xl p-4 flex flex-wrap items-center gap-2">
             <h2 class="text-sm font-black text-white mr-2">Tuỳ chỉnh</h2>
             ${Object.entries(BG_THEMES).map(([k, v]) => `<button data-bg-pick="${k}" onclick="setTheme('${k}')" class="px-3.5 py-2 rounded-xl text-xs font-bold border border-white/15 ${k === bgTheme ? 'btn-bun' : ''}">${v}</button>`).join('')}
+            ${customPanel()}
           </section>
 
           ${answerKey}
@@ -2580,13 +2594,65 @@
     const writePref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
     let bgTheme = BG_THEMES[readPref('bb-bg')] ? readPref('bb-bg') : 'warm';
     let focusOn = readPref('bb-focus') === '1';
+    const AMBIENT = { fly: ['Đom đóm', ''], snow: ['Tuyết', '❄'], sakura: ['Hoa đào', '🌸'], bubble: ['Bong bóng', '🫧'], star: ['Sao', '✦'], bun: ['Bánh bao', '🥟'], off: ['Tắt', ''] };
+    let customBg = null;
+    try { customBg = JSON.parse(readPref('bb-custom') || 'null'); } catch (e) {}
+    let ambient = AMBIENT[readPref('bb-amb')] ? readPref('bb-amb') : 'fly';
+    function paintCustom() {
+      const st = document.body.style, c = focusOn ? null : customBg;
+      st.backgroundImage = st.backgroundSize = st.backgroundPosition = '';
+      if (c?.type === 'color') st.backgroundImage = `linear-gradient(160deg, ${c.a}, ${c.b})`;
+      if (c?.type === 'img' && c.url?.startsWith('data:image/')) {
+        st.backgroundImage = `linear-gradient(rgba(10,8,22,.6), rgba(10,8,22,.6)), url("${c.url}")`;
+        st.backgroundSize = 'cover'; st.backgroundPosition = 'center';
+      }
+    }
+    function saveCustom(c) {
+      try { localStorage.setItem('bb-custom', JSON.stringify(c)); } catch (e) { showToast('Máy không đủ chỗ lưu, nền chỉ giữ đến khi tải lại trang.', 'amber'); }
+      customBg = c; paintCustom();
+    }
+    function pickColors() { saveCustom({ type: 'color', a: document.getElementById('bg-a').value, b: document.getElementById('bg-b').value }); }
+    function pickImage(input) {
+      const file = input.files[0]; if (!file) return;
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        const k = Math.min(1, 1400 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = img.width * k; c.height = img.height * k;
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        saveCustom({ type: 'img', url: c.toDataURL('image/jpeg', 0.75) });
+      };
+      img.onerror = () => showToast('Không đọc được ảnh này.', 'error');
+      img.src = url;
+    }
+    function setAmbient(k) {
+      ambient = k; writePref('bb-amb', k); document.body.dataset.amb = k;
+      let box = document.getElementById('amb');
+      if (!box) { box = document.createElement('div'); box.id = 'amb'; document.body.appendChild(box); }
+      box.className = k === 'bubble' ? 'up' : '';
+      const icon = AMBIENT[k][1];
+      box.innerHTML = icon ? Array.from({ length: 22 }, () => `<span style="left:${Math.random() * 100}vw;font-size:${10 + Math.random() * 18}px;color:#e0f2fe;animation-duration:${8 + Math.random() * 10}s;animation-delay:-${Math.random() * 18}s">${icon}</span>`).join('') : '';
+      document.querySelectorAll('[data-amb-pick]').forEach(b => b.classList.toggle('btn-bun', b.dataset.ambPick === k));
+    }
+    function customPanel() {
+      return `<div class="w-full flex flex-wrap items-center gap-2 pt-2 border-t border-white/10 text-xs font-bold">
+          <label>Màu 1 <input id="bg-a" type="color" value="${customBg?.a || '#1e1b4b'}" onchange="pickColors()"></label>
+          <label>Màu 2 <input id="bg-b" type="color" value="${customBg?.b || '#831843'}" onchange="pickColors()"></label>
+          <label class="px-3.5 py-2 rounded-xl border border-white/15 cursor-pointer">🖼️ Ảnh của tôi<input type="file" accept="image/*" class="sr-only" onchange="pickImage(this)"></label>
+          <button onclick="setTheme(bgTheme)" class="px-3.5 py-2 rounded-xl border border-white/15">Về nền mặc định</button>
+        </div>
+        <div class="w-full flex flex-wrap items-center gap-2"><span class="text-xs font-bold">Hiệu ứng nền</span>
+          ${Object.entries(AMBIENT).map(([k, v]) => `<button data-amb-pick="${k}" onclick="setAmbient('${k}')" class="px-3 py-1.5 rounded-full text-xs font-bold border border-white/15 ${k === ambient ? 'btn-bun' : ''}">${v[0]}</button>`).join('')}
+        </div>`;
+    }
     function applyLook() {
       document.body.dataset.bg = bgTheme;
       document.body.classList.toggle('focus-mode', focusOn);
       document.getElementById('fab-focus').setAttribute('aria-pressed', focusOn);
+      paintCustom();
       document.querySelectorAll('[data-bg-pick]').forEach(b => b.classList.toggle('btn-bun', b.dataset.bgPick === bgTheme));
     }
-    function setTheme(t) { bgTheme = t; writePref('bb-bg', t); applyLook(); }
+    function setTheme(t) { customBg = null; writePref('bb-custom', ''); bgTheme = t; writePref('bb-bg', t); applyLook(); }
     function cycleTheme() { const k = Object.keys(BG_THEMES); setTheme(k[(k.indexOf(bgTheme) + 1) % k.length]); showToast(`Theme: ${BG_THEMES[bgTheme]}`, 'success'); }
     function toggleFocus() { focusOn = !focusOn; writePref('bb-focus', focusOn ? '1' : '0'); applyLook(); }
     function showKeys() { const d = document.getElementById('keys-dialog'); if (!d.open) d.showModal(); }
@@ -2607,6 +2673,7 @@
       else if (e.key.toLowerCase() === 't') cycleTheme();
     });
     applyLook();
+    setAmbient(ambient);
 
     function ring(pct) {
       return `<div class="shrink-0 w-16 h-16 rounded-full grid place-items-center" role="img" aria-label="Đã làm ${pct}%" style="background:conic-gradient(#fbbf24 ${pct}%, rgba(255,255,255,.12) 0)">
@@ -2890,6 +2957,15 @@
     // Hiệu ứng sau mỗi lần vẽ màn hình
     let seenView = '', seenScore = {};
     function moreFx() {
+      const MODES = { mcq: ['🎯 Trắc nghiệm', '#38bdf8'], tf: ['⚖️ Đúng hay Sai', '#34d399'], short: ['✍️ Trả lời ngắn', '#fbbf24'], essay: ['🃏 Ghi nhớ', '#c084fc'],
+        all: ['⚔️ Tổng hợp', '#fb923c'], weak: ['🧠 Ôn lại', '#f472b6'], exam: ['📝 Thi thử', '#f43f5e'], duel: ['🥊 Đấu 1 chọi 1', '#ef4444'] };
+      const mode = state.view === 'duel' ? MODES.duel : state.view === 'quiz' ? MODES[state.duel ? 'duel' : state.exam ? 'exam' : state.mode] : null;
+      if (mode) { document.body.dataset.mode = '1'; document.body.style.setProperty('--mode', mode[1]); }
+      else delete document.body.dataset.mode;
+      if (mode && seenView !== state.view && wow()) {
+        const el = document.createElement('div'); el.className = 'mode-banner'; el.textContent = mode[0]; document.body.appendChild(el);
+        play(el, [{ transform: 'translateX(-100vw) skewX(-20deg)' }, { transform: 'none', offset: .25 }, { transform: 'none', offset: .75 }, { transform: 'translateX(100vw) skewX(20deg)' }], 1400);
+      }
       document.body.classList.toggle('streak-hot', state.view === 'quiz' && state.streak >= 3);
       const changed = seenView !== state.view; seenView = state.view;
       if (!changed || !wow()) return;
