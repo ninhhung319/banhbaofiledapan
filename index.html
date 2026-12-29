@@ -135,6 +135,16 @@
     .stop.got i { filter:none; }
     .stop.now i { transform:scale(1.2); filter:drop-shadow(0 0 10px #fbbf24); }
     body.focus-mode .lanterns, body.focus-mode .steam, body.focus-mode .spark { display:none; }
+
+    /* ===== Đấu boss + hiệu ứng ===== */
+    #boss { margin:auto; width:min(94vw,30rem); max-height:92dvh; padding:1.1rem; border-radius:1.5rem; color:#f1f5f9; background:radial-gradient(circle at 50% 0,#4c1d5f,#160f2b 70%); border:1px solid rgba(255,255,255,.18); overflow-x:hidden; }
+    #boss::backdrop { background:rgba(5,3,12,.85); }
+    .hp { height:12px; border-radius:9px; background:rgba(255,255,255,.12); overflow:hidden; }
+    .hp i { display:block; height:100%; background:linear-gradient(90deg,#f43f5e,#fbbf24); transition:width .5s; }
+    .boss-face { width:9rem; margin:.5rem auto; animation:float 2.4s ease-in-out infinite; }
+    .spot { background-image:radial-gradient(14rem circle at var(--mx,50%) var(--my,-50%), rgba(251,191,36,.16), transparent 60%), linear-gradient(160deg,rgba(52,45,88,.88),rgba(28,25,52,.9)) !important; }
+    header h1 span { background-size:200% 100%; background-image:linear-gradient(90deg,#fcd34d,#fb7185,#c084fc,#38bdf8,#fcd34d) !important; animation:hue 5s linear infinite; }
+    @keyframes hue { to { background-position:-200% 0; } }
   </style>
 </head>
 <body class="text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500/40 selection:text-white">
@@ -156,6 +166,7 @@
     </ul>
     <form method="dialog" class="mt-4 text-right"><button class="btn-bun px-4 py-2 rounded-xl font-bold">Đóng</button></form>
   </dialog>
+  <dialog id="boss" aria-label="Đấu boss"></dialog>
   <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <script>
@@ -643,6 +654,7 @@
     }
     function confetti() {
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      party();
       for (let i = 0; i < 70; i++) {
         const c = document.createElement('div');
         c.style.cssText = `position:fixed;top:-12px;left:${Math.random() * 100}vw;width:11px;height:11px;z-index:100;pointer-events:none;background:hsl(${Math.random() * 360} 90% 60%)`;
@@ -2510,6 +2522,7 @@
         ${EXAM_SHAPE[state.subject] ? btn(`startExam('${state.subject}')`, `📝 Thi thử ${EXAM_MINUTES} phút`) : ''}
         ${btn("leaveDuel();show('duel')", '⚔️ Đấu 1 chọi 1')}
         ${btn("show('wrong')", '📕 Sổ câu sai')}
+        ${DATA[state.subject].mcq.length >= 8 ? btn('startBoss()', '👹 Đấu boss', 'btn-bun') : ''}
         ${btn('openPlayers()', '👥 Người chơi')}
         ${btn('openPlayer(currentUser)', '🪪 Hồ sơ của tôi')}
         ${isAdmin ? btn("editing=null;show('admin')", '🛠 Quản trị') : ''}
@@ -2589,6 +2602,80 @@
       return `<section class="deco glass-card rounded-2xl p-4"><h2 class="text-sm font-black text-white mb-2">Đường leo rank</h2>
         <div class="road">${RANKS.map((r, i) => `<div class="stop ${i <= now ? 'got' : ''} ${i === now ? 'now' : ''}" style="color:${r.color}">
           <i>${rankBadge(r.min)}</i>${r.name}<div class="text-slate-400">${r.min} RP</div></div>`).join('')}</div></section>`;
+    }
+
+    // ===== Hiệu ứng =====
+    const wow = () => !calm() && !focusOn;
+    function bit(x, y, text, color, dx, dy, ms, size = 16, host = document.body) {
+      const el = temp(`left:${x}px;top:${y}px;font-size:${size}px;color:${color};font-weight:900;text-shadow:0 0 10px ${color};white-space:nowrap`, text);
+      host.appendChild(el);
+      play(el, [{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(${dx}px,${dy}px) scale(.4) rotate(${dx}deg)`, opacity: 0 }], ms);
+    }
+    function firework(x, y, host) {
+      const color = `hsl(${Math.random() * 360} 95% 65%)`;
+      for (let i = 0; i < 22; i++) {
+        const a = i / 22 * Math.PI * 2, d = 60 + Math.random() * 70;
+        bit(x, y, i % 2 ? '✦' : '●', color, Math.cos(a) * d, Math.sin(a) * d + 30, 1100, 12, host);
+      }
+    }
+    function party(host) {
+      if (!wow()) return;
+      for (let i = 0; i < 5; i++) setTimeout(() => firework(innerWidth * (.15 + Math.random() * .7), innerHeight * (.15 + Math.random() * .4), host), i * 320);
+      for (let i = 0; i < 18; i++) bit(Math.random() * innerWidth, -20, '🥟', '#fff', 0, innerHeight + 60, 1800 + Math.random() * 1400, 24, host);
+    }
+    let lastTrail = 0;
+    document.addEventListener('pointermove', e => {
+      const card = e.target.closest?.('button.glass-card, section.glass-card');
+      if (card) { const b = card.getBoundingClientRect(); card.classList.add('spot'); card.style.setProperty('--mx', e.clientX - b.left + 'px'); card.style.setProperty('--my', e.clientY - b.top + 'px'); }
+      if (!wow() || e.timeStamp - lastTrail < 60 || state.view === 'quiz') return;
+      lastTrail = e.timeStamp;
+      bit(e.clientX, e.clientY, '✦', '#fde68a', Math.random() * 30 - 15, 26, 600, 11);
+    }, { passive: true });
+    setInterval(() => {
+      if (!wow() || document.hidden || state.view === 'quiz') return;
+      bit(innerWidth * (.3 + Math.random() * .7), Math.random() * innerHeight * .3, '★', '#bae6fd', -220, 140, 1200, 14);
+    }, 3500);
+
+    // ===== Đấu boss (chơi vui, không tính XP/RP) =====
+    let boss = null;
+    function startBoss() {
+      const pool = shuffleArray([...DATA[state.subject].mcq]).slice(0, 15);
+      if (pool.length < 8) return showToast('Môn này chưa đủ câu trắc nghiệm.', 'amber');
+      boss = { pool, i: 0, hp: 100, lives: 3, combo: 0, busy: false };
+      drawBoss();
+      const d = document.getElementById('boss'); if (!d.open) d.showModal();
+    }
+    function drawBoss() {
+      const d = document.getElementById('boss'), q = boss.pool[boss.i];
+      const end = boss.hp <= 0 ? '🏆 Bạn đã hạ được boss!' : (!boss.lives || !q) ? '💀 Boss thắng lần này.' : '';
+      const face = `<svg class="boss-face" viewBox="0 0 120 100" aria-hidden="true"><path d="M28 30L14 4l30 16M92 30l14-26-30 16" fill="#f43f5e"/><path d="M60 12C68 24 110 34 110 66c0 22-22 30-50 30S10 88 10 66C10 34 52 24 60 12z" fill="#a855f7" stroke="#e9d5ff" stroke-width="3"/><path d="M30 50l22 9M90 50l-22 9" stroke="#160f2b" stroke-width="5" stroke-linecap="round"/><circle cx="42" cy="65" r="6" fill="#fde047"/><circle cx="78" cy="65" r="6" fill="#fde047"/><path d="M40 82l8-7 6 7 6-7 6 7 6-7 8 7" fill="none" stroke="#fff" stroke-width="3"/></svg>`;
+      d.innerHTML = `<div class="flex justify-between items-center text-sm font-black"><span aria-label="Còn ${boss.lives} mạng">${'❤️'.repeat(boss.lives) || '🖤'}</span><button onclick="document.getElementById('boss').close()" class="px-3 py-1 rounded-full bg-white/10">Thoát</button></div>
+        ${face}<div class="hp"><i style="width:${Math.max(0, boss.hp)}%"></i></div>
+        <p class="text-center text-xs text-slate-300 mt-1">Bánh Bao Cháy: ${Math.max(0, boss.hp)}/100</p>
+        ${end ? `<p class="text-center text-xl font-black my-4">${end}</p><button onclick="startBoss()" class="btn-bun w-full py-3 rounded-full font-black">Đấu lại</button>`
+          : `<div class="font-bold my-3 leading-relaxed">${q.question}</div><div class="space-y-2">${q.options.map((o, i) => `<button data-i="${i}" onclick="hitBoss(${i})" class="w-full text-left px-4 py-3 rounded-2xl bg-white/10 border border-white/15">${o}</button>`).join('')}</div>`}
+        <p class="text-center text-xs text-slate-400 mt-3">Chơi vui, không tính XP hay RP.</p>`;
+    }
+    function hitBoss(i) {
+      if (!boss || boss.busy) return;
+      boss.busy = true;
+      const d = document.getElementById('boss'), q = boss.pool[boss.i], ok = isRight(q, i);
+      d.querySelectorAll('[data-i]').forEach(b => { if (isRight(q, +b.dataset.i)) b.style.background = '#047857'; else if (+b.dataset.i === i) b.style.background = '#9f1239'; });
+      let text;
+      if (ok) { boss.combo++; const dmg = 12 + Math.min(boss.combo - 1, 4) * 2; boss.hp -= dmg; text = `-${dmg}${boss.combo > 1 ? ' COMBO x' + boss.combo : ''}`; }
+      else { boss.combo = 0; boss.lives--; text = '-1 ❤️'; }
+      if (!calm()) {
+        const r = d.querySelector('.boss-face').getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        bit(x, y, text, ok ? '#fbbf24' : '#fb7185', 0, -70, 900, 28, d);
+        if (ok) firework(x, y, d);
+        (ok ? d.querySelector('.boss-face') : d).animate([{ translate: '0' }, { translate: '-10px' }, { translate: '10px' }, { translate: '-6px' }, { translate: '0' }], { duration: 350 });
+      }
+      const fight = boss;
+      setTimeout(() => {
+        if (boss !== fight || !d.open) return;
+        boss.i++; boss.busy = false; drawBoss();
+        if (boss.hp <= 0) party(d);
+      }, 900);
     }
 
     if (auth) auth.onAuthStateChanged(onUser);
