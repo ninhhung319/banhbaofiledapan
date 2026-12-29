@@ -385,7 +385,9 @@
     }
     // ===== TÀI KHOẢN NHÂN ĐÔI XP + RP: dán "Mã tài khoản" của Bánh Bao Bí Mật vào giữa hai dấu nháy =====
     const BOOST_ACCOUNT_ID = '9fK555cK6KWtesj7ddXQR7JaVDg2';
-    const boostOf = () => BOOST_ACCOUNT_ID && currentUser === BOOST_ACCOUNT_ID ? 2 : 1;
+    const BOOST_MULT = 1.2; // tài khoản này nhận 1.2x XP/RP mỗi lần làm bài
+    const BOOST_GRANT_XP = 7000; // cộng một lần khi đăng nhập (nếu chưa nhận)
+    const boostOf = () => BOOST_ACCOUNT_ID && currentUser === BOOST_ACCOUNT_ID ? BOOST_MULT : 1;
     // Nhân điểm và ghi riêng phần cộng thêm để không tính vào sự kiện Quả Bóng Vàng
     function boosted(n, kind) {
       const total = n * boostOf();
@@ -458,7 +460,7 @@
       locked: false
     };
 
-    function emptyStats() { return { xp: 0, rp: 0, bestStreak: 0, completedIds: [], weakIds: [], skill: { day: '', used: 0, lastAt: 0, targets: {} } }; }
+    function emptyStats() { return { xp: 0, rp: 0, bestStreak: 0, completedIds: [], weakIds: [], skill: { day: '', used: 0, lastAt: 0, targets: {} }, granted7k: false }; }
     // ===== TÍNH NĂNG THÊM: chỉnh số liệu tại đây =====
     const SPEED_SECONDS = 15, SPEED_COUNT = 10, DAILY_GOAL = 10, DAILY_REWARD = 20, LIFELINES = 3;
     const today = (offset = 0) => new Date(Date.now() + offset * 86400000).toLocaleDateString('en-CA');
@@ -670,7 +672,8 @@
         chestReady: p.chestReady || null,
         chestOpened: p.chestOpened || null,
         event: p.event || null,
-        bonus: { rp: Number(p.bonus?.rp) || 0, xp: Number(p.bonus?.xp) || 0 }
+        bonus: { rp: Number(p.bonus?.rp) || 0, xp: Number(p.bonus?.xp) || 0 },
+        granted7k: !!p.granted7k
       };
     }
     // Đồng hồ điện thoại/máy tính có thể lệch, nên trạng thái online tính theo giờ máy chủ web
@@ -779,8 +782,15 @@
         stats = normalizeStats(mine.exists ? mine.data().stats : {});
         currentUser = user.uid;
         pendingProfile = null;
+        // Cộng một lần +7000 XP cho tài khoản boost (chỉ khi chưa nhận)
+        if (user.uid === BOOST_ACCOUNT_ID && !stats.granted7k) {
+          stats.xp = (Number(stats.xp) || 0) + BOOST_GRANT_XP;
+          stats.granted7k = true;
+          stats.bonus ??= { rp: 0, xp: 0 };
+          stats.bonus.xp = (Number(stats.bonus.xp) || 0) + BOOST_GRANT_XP;
+        }
         syncEvent();
-        if (!mine.exists || !pub.exists || pub.data().card?.ev?.id !== EVENT.id) await pushToServer();
+        if (!mine.exists || !pub.exists || pub.data().card?.ev?.id !== EVENT.id || (user.uid === BOOST_ACCOUNT_ID && stats.granted7k)) await pushToServer();
         stopBoard = db.collection('players').orderBy('rp', 'desc').limit(50).onSnapshot(
           snap => { board = snap.docs.map(d => ({ id: d.id, ...d.data() })); refreshBoard(); if (!eventOver()) refreshEvent(); },
           () => showToast('Không tải được bảng xếp hạng.', 'error'));
