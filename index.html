@@ -593,7 +593,7 @@
     const AWK_MIN_RP = 50;               // cần tối thiểu RP
     const AWK_USES_PER_SKILL = 2;        // mỗi chiêu 2 lần đánh
     const AWK_RECOVER_MS = 2 * 60 * 60 * 1000; // hồi 2 giờ sau khi hết awk / tắt awk
-    const AWK_HIT_COST_XP = 8;           // mỗi phát đánh khi awk tốn ít XP hơn
+    const AWK_HIT_COST_XP = 0;           // đánh khi AWK không tốn XP thêm (đã trừ lúc thức tỉnh)
 
     function skillState() {
       const d = (typeof today === 'function' ? today() : new Date().toLocaleDateString('en-CA'));
@@ -629,9 +629,10 @@
     function isAwakened() {
       const a = awkState();
       if (!a.active) return false;
-      // Hết lượt cả 3 chiêu → tự tắt
+      // Hết lượt cả 3 chiêu → tự tắt (chỉ khi đã có bảng uses)
       const skills = awkSkills();
-      const left = skills.reduce((n, sk) => n + Math.max(0, AWK_USES_PER_SKILL - (a.uses[sk.id] || 0)), 0);
+      if (!a.uses || typeof a.uses !== 'object') a.uses = {};
+      const left = skills.reduce((n, sk) => n + Math.max(0, AWK_USES_PER_SKILL - (Number(a.uses[sk.id]) || 0)), 0);
       if (left <= 0) {
         endAwakening(false);
         return false;
@@ -675,8 +676,8 @@
         stamp?.('THỨC TỈNH!', ELEMENTS[elKey].line || '#fbbf24');
       }
       syncAwkAura();
-      showToast(`✨ Thức tỉnh ${ELEMENTS[elKey].label}! Hiệu ứng ${ELEMENTS[elKey].label} lan tỏa toàn màn.`, 'success');
-      if (state.view === 'player' || state.view === 'home') render();
+      showToast(`✨ Thức tỉnh ${ELEMENTS[elKey].label}! Vào hồ sơ người khác → chọn 1 trong 3 chiêu AWK để đánh.`, 'success');
+      render();
     }
     function endAwakening(manual = true) {
       const a = awkState();
@@ -1304,7 +1305,8 @@
         chestReady: p.chestReady || null,
         chestOpened: p.chestOpened || null,
         event: p.event || null,
-        extra: p.extra || {},
+        extra: p.extra && typeof p.extra === 'object' ? p.extra : {},
+        skill: p.skill && typeof p.skill === 'object' ? p.skill : { day: '', used: 0, lastAt: 0, targets: {} },
         bonus: { rp: Number(p.bonus?.rp) || 0, xp: Number(p.bonus?.xp) || 0 },
         grants: (p.grants && typeof p.grants === 'object') ? p.grants : (p.granted7k ? { '9fK555cK6KWtesj7ddXQR7JaVDg2': true } : {})
       };
@@ -3040,29 +3042,35 @@
       }
     }
     async function castAwkSkill(skillId, targetId, targetName, targetRp) {
-      SoundFX.click();
-      if (!currentUser) return;
-      if (targetId === currentUser) return showToast('Không thể đánh chính mình.', 'amber');
-      if ((Number(targetRp) || 0) < SKILL_TARGET_MIN_RP) return showToast(`Đối thủ dưới ${SKILL_TARGET_MIN_RP} RP, không đánh được.`, 'amber');
-      const ready = awkCastReady(skillId);
-      if (!ready.ok) return showToast(ready.reason, 'amber');
-      const sk = awkSkills().find(x => x.id === skillId);
-      if (!sk) return showToast('Không tìm thấy chiêu.', 'error');
-      const left = awkSkillLeft(skillId);
-      if (!confirm(`${sk.emoji} ${sk.name}?\n- Trừ ${sk.dmg} RP của ${targetName}\n- Tốn ${AWK_HIT_COST_XP} XP\n- Còn ${left}/${AWK_USES_PER_SKILL} lần chiêu này\n- Thức tỉnh: đánh liên tục, không giới hạn 1 người/ngày`)) return;
       try {
+        SoundFX.click();
+        if (!currentUser) return showToast('Chưa đăng nhập.', 'error');
+        if (!skillId || !targetId) return showToast('Thiếu thông tin chiêu / đối thủ.', 'error');
+        // tên có thể bị encode khi gắn data-*
+        try { targetName = decodeURIComponent(targetName || ''); } catch (e) {}
+        targetName = targetName || 'Đối thủ';
+        if (targetId === currentUser) return showToast('Không thể đánh chính mình.', 'amber');
+        if ((Number(targetRp) || 0) < SKILL_TARGET_MIN_RP) return showToast(`Đối thủ dưới ${SKILL_TARGET_MIN_RP} RP, không đánh được.`, 'amber');
+        if (!isAwakened()) return showToast('Chưa Thức tỉnh hoặc đã hết lượt AWK.', 'amber');
+        const ready = awkCastReady(skillId);
+        if (!ready.ok) return showToast(ready.reason, 'amber');
+        const sk = awkSkills().find(x => x.id === skillId);
+        if (!sk) return showToast('Không tìm thấy chiêu AWK (sai hệ?).', 'error');
+        const left = awkSkillLeft(skillId);
+        const costLine = AWK_HIT_COST_XP > 0 ? `\n- Tốn ${AWK_HIT_COST_XP} XP` : '';
+        if (!confirm(`${sk.emoji} ${sk.name}?\n- Trừ ${sk.dmg} RP của ${targetName}${costLine}\n- Còn ${left}/${AWK_USES_PER_SKILL} lần chiêu này\n- Đánh liên tục, không giới hạn 1 người/ngày`)) return;
+        if (!db) return showToast('Chưa kết nối Firebase.', 'error');
         await sendHit({ targetId, targetName, element: elementOf(profile), skillName: sk.name, damage: sk.dmg, skillId: sk.id });
         const a = awkState();
-        a.uses[skillId] = (a.uses[skillId] || 0) + 1;
-        stats.xp = Math.max(0, (stats.xp || 0) - AWK_HIT_COST_XP);
+        a.uses[skillId] = (Number(a.uses[skillId]) || 0) + 1;
+        if (AWK_HIT_COST_XP > 0) stats.xp = Math.max(0, (stats.xp || 0) - AWK_HIT_COST_XP);
         saveStats();
         SoundFX.finish();
-        castScene(sk.emoji, sk.name, targetName);
-        if (!calm()) {
+        try { castScene(sk.emoji, sk.name, targetName); } catch (e) {}
+        if (!calm() && !settings.lowFx) {
           const elKey = elementOf(profile);
-          spawnAwkParticle(elKey);
-          spawnAwkParticle(elKey);
-          sparkRing?.(lastTap.x, lastTap.y, (AWK_FX[elKey] || AWK_FX.fire).color, 12);
+          try { spawnAwkParticle(elKey); spawnAwkParticle(elKey); } catch (e) {}
+          try { sparkRing?.(lastTap.x || innerWidth/2, lastTap.y || innerHeight/2, (AWK_FX[elKey] || AWK_FX.fire).color, 12); } catch (e) {}
         }
         const remain = awkSkillLeft(skillId);
         showToast(`${sk.emoji} ${sk.name} → ${targetName} (-${sk.dmg} RP) • Còn ${remain} lần`, 'success');
@@ -3070,56 +3078,71 @@
           syncAwkAura();
           showToast('Đã hết lượt Thức tỉnh. Hồi 2 giờ mới mở lại.', 'amber');
         }
-        if (state.view === 'player') render();
+        render();
       } catch (e) {
-        showToast('Không gửi được chiêu AWK. Kiểm tra mạng / Firestore Rules.', 'error');
+        console.error('castAwkSkill', e);
+        showToast('Lỗi chiêu AWK: ' + (e.code || e.message || 'không gửi được (Rules/mạng)'), 'error');
       }
+    }
+    function awkSkillButtons(targetId, targetName, targetRp) {
+      const skills = awkSkills();
+      const tname = encodeURIComponent(String(targetName || 'Đối thủ'));
+      const tid = String(targetId || '').replace(/"/g, '');
+      return skills.map(sk => {
+        const left = awkSkillLeft(sk.id);
+        const ok = left > 0 && (stats.xp || 0) >= AWK_HIT_COST_XP;
+        const why = left <= 0 ? 'Hết lượt chiêu này' : ((stats.xp || 0) < AWK_HIT_COST_XP ? `Cần ${AWK_HIT_COST_XP} XP` : '');
+        return `<button type="button" ${ok ? '' : 'disabled'}
+          onclick="castAwkSkill('${sk.id}','${tid}','${tname}',${Number(targetRp) || 0})"
+          class="w-full text-left px-4 py-3 rounded-xl font-bold ${ok ? 'btn-bun' : 'bg-slate-700 text-slate-400'}">
+          <span class="text-lg">${sk.emoji}</span> ${sk.name}
+          <span class="block text-xs font-semibold opacity-90">-${sk.dmg} RP • Còn ${left}/${AWK_USES_PER_SKILL}${why ? ' • ' + why : ''} • ${sk.desc}</span>
+        </button>`;
+      }).join('');
     }
     function renderAwkPanel(forSelf, targetId, targetName, targetRp) {
       const el = elementOf(profile);
       const skills = awkSkills();
-      const a = awkState();
       const awakened = isAwakened();
       const ready = awkReady();
       const wait = awkRecoverLeft();
       const waitMin = Math.ceil(wait / 60000);
       if (forSelf) {
+        // Gợi ý người online để đánh ngay khi đang AWK
+        const others = (onlineList || []).filter(p => p.id !== currentUser && presence(p, p.id).online && (Number(p.rp) || 0) >= SKILL_TARGET_MIN_RP).slice(0, 6);
         return `<section class="glass-card rounded-2xl p-5 space-y-3" style="${awakened ? 'border-color:#fbbf24;box-shadow:0 0 28px -6px #fbbf24' : ''}">
           <h3 class="font-black text-white flex items-center gap-2">✨ Thức tỉnh hệ ${ELEMENTS[el].label}</h3>
-          <p class="text-sm text-slate-300">Khi thức tỉnh: <b>3 chiêu</b>, mỗi chiêu <b>${AWK_USES_PER_SKILL} lần đánh</b>, đánh liên tục (không chờ 30 phút, không giới hạn 1 người/ngày). Hết lượt → hồi <b>2 giờ</b>.</p>
+          <p class="text-sm text-slate-300">3 chiêu × ${AWK_USES_PER_SKILL} lần • Đánh liên tục • Hết lượt hồi 2 giờ</p>
           ${awakened
-            ? `<div class="space-y-2">${skills.map(sk => {
-                const left = awkSkillLeft(sk.id);
-                return `<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/30 border border-white/10">
-                  <span class="text-sm font-bold">${sk.emoji} ${sk.name} <span class="text-xs text-slate-400">-${sk.dmg} RP</span></span>
-                  <span class="text-xs font-black ${left ? 'text-amber-300' : 'text-slate-500'}">${left}/${AWK_USES_PER_SKILL}</span>
-                </div>`;
-              }).join('')}
-              <button type="button" onclick="endAwakening(true)" class="w-full py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 font-bold text-sm">Tắt Thức tỉnh sớm</button>
-              <p class="text-xs text-emerald-400">Đang AWK — mở hồ sơ người khác để đánh liên tục.</p></div>`
+            ? `<div class="space-y-2">
+                <div class="grid gap-1.5">${skills.map(sk => {
+                  const left = awkSkillLeft(sk.id);
+                  return `<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/30 border border-white/10">
+                    <span class="text-sm font-bold">${sk.emoji} ${sk.name} <span class="text-xs text-slate-400">-${sk.dmg} RP</span></span>
+                    <span class="text-xs font-black ${left ? 'text-amber-300' : 'text-slate-500'}">${left}/${AWK_USES_PER_SKILL}</span>
+                  </div>`;
+                }).join('')}</div>
+                <p class="text-xs font-bold text-emerald-400">Chọn người online để đánh:</p>
+                ${others.length ? others.map(p => `
+                  <details class="rounded-xl bg-black/25 border border-amber-400/30 p-2">
+                    <summary class="cursor-pointer font-bold text-sm text-white">${esc(p.name)} · ${Number(p.rp)||0} RP</summary>
+                    <div class="grid gap-1.5 mt-2">${awkSkillButtons(p.id, p.name, p.rp)}</div>
+                  </details>`).join('')
+                  : `<p class="text-xs text-slate-400">Chưa có ai online đủ ${SKILL_TARGET_MIN_RP} RP. Vào <b>Người chơi</b> / hồ sơ bạn bè để đánh.</p>
+                     <button type="button" onclick="openPlayers()" class="w-full py-2.5 rounded-xl bg-indigo-600 font-bold text-sm">👥 Danh sách người chơi</button>`}
+                <button type="button" onclick="endAwakening(true)" class="w-full py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 font-bold text-sm">Tắt Thức tỉnh sớm</button>
+              </div>`
             : `<button type="button" onclick="startAwakening()" class="w-full py-3 rounded-xl font-extrabold ${ready.ok ? 'btn-bun' : 'bg-slate-700 text-slate-400'}" ${ready.ok ? '' : 'disabled'}>
                 ${ready.ok ? `✨ Thức tỉnh (−${AWK_COST_XP} XP)` : (wait > 0 ? `⏳ Hồi còn ~${waitMin} phút` : ready.reason)}
               </button>
-              <p class="text-xs text-slate-400">Cần ≥${AWK_MIN_RP} RP • Hồi 2 giờ/lần • Mỗi phát đánh tốn ${AWK_HIT_COST_XP} XP</p>`}
+              <p class="text-xs text-slate-400">Cần ≥${AWK_MIN_RP} RP • Hồi 2 giờ/lần</p>`}
         </section>`;
       }
-      // Panel tấn công trên hồ sơ người khác
-      if (!awakened) {
-        return ''; // chiêu thường ở panel bên dưới
-      }
+      if (!awakened) return '';
       return `<section class="glass-card rounded-2xl p-5 space-y-3" style="border-color:#fbbf24;box-shadow:0 0 28px -6px #fbbf24">
         <h3 class="font-black text-amber-300">✨ Thức tỉnh — đánh liên tục</h3>
-        <p class="text-xs text-slate-400">Mỗi chiêu còn ${AWK_USES_PER_SKILL} lần tối đa • Không giới hạn 1 người/ngày</p>
-        <div class="grid gap-2">${skills.map(sk => {
-          const left = awkSkillLeft(sk.id);
-          const ok = left > 0 && (stats.xp || 0) >= AWK_HIT_COST_XP;
-          return `<button type="button" data-awk="${sk.id}" data-tid="${esc(targetId)}" data-tname="${esc(targetName || 'Đối thủ')}" data-trp="${Number(targetRp) || 0}"
-            onclick="castAwkSkill(this.dataset.awk, this.dataset.tid, this.dataset.tname, +this.dataset.trp)"
-            class="w-full text-left px-4 py-3 rounded-xl font-bold ${ok ? 'btn-bun' : 'bg-slate-700 text-slate-400'}" ${ok ? '' : 'disabled'}>
-            <span class="text-lg">${sk.emoji}</span> ${sk.name}
-            <span class="block text-xs font-semibold opacity-90">-${sk.dmg} RP • Còn ${left}/${AWK_USES_PER_SKILL} • ${sk.desc}</span>
-          </button>`;
-        }).join('')}</div>
+        <p class="text-xs text-slate-400">Không giới hạn 1 người/ngày · Còn lượt theo từng chiêu</p>
+        <div class="grid gap-2">${awkSkillButtons(targetId, targetName, targetRp)}</div>
       </section>`;
     }
     function renderSkillPanel(p, id) {
