@@ -628,6 +628,7 @@
     }
     function isAwakened() {
       const a = awkState();
+      if (isAdmin) return !!a.active; // Admin chỉ cần bật là dùng mãi mãi
       if (!a.active) return false;
       // Hết lượt cả 3 chiêu → tự tắt (chỉ khi đã có bảng uses)
       const skills = awkSkills();
@@ -640,12 +641,14 @@
       return true;
     }
     function awkRecoverLeft() {
+      if (isAdmin) return 0; // Admin không có thời gian hồi 2 giờ
       const a = awkState();
       if (a.active) return 0;
       return Math.max(0, AWK_RECOVER_MS - (Date.now() - (a.lastEnd || 0)));
     }
     function awkReady() {
       if (isAwakened()) return { ok: false, reason: 'Đang trong trạng thái Thức tỉnh.' };
+      if (isAdmin) return { ok: true }; // Admin mở AWK mọi lúc, không cần XP/RP
       const wait = awkRecoverLeft();
       if (wait > 0) {
         const m = Math.ceil(wait / 60000);
@@ -659,9 +662,12 @@
       SoundFX.click();
       const ready = awkReady();
       if (!ready.ok) return showToast(ready.reason, 'amber');
-      if (!confirm(`Thức tỉnh hệ ${ELEMENTS[elementOf(profile)].label}?\n• Tốn ${AWK_COST_XP} XP\n• Mở 3 chiêu, mỗi chiêu ${AWK_USES_PER_SKILL} lần đánh\n• Đánh liên tục (không chờ 30 phút, không giới hạn 1 người/ngày)\n• Hết lượt hoặc tắt → hồi 2 giờ`)) return;
+      const msg = isAdmin
+        ? `Admin Thức tỉnh hệ ${ELEMENTS[elementOf(profile)].label}?\n• Dùng chiêu AWK vô hạn, không hồi chiêu, không tốn XP`
+        : `Thức tỉnh hệ ${ELEMENTS[elementOf(profile)].label}?\n• Tốn ${AWK_COST_XP} XP\n• Mở 3 chiêu, mỗi chiêu ${AWK_USES_PER_SKILL} lần đánh\n• Đánh liên tục (không chờ 30 phút, không giới hạn 1 người/ngày)\n• Hết lượt hoặc tắt → hồi 2 giờ`;
+      if (!confirm(msg)) return;
       const a = awkState();
-      stats.xp = Math.max(0, (stats.xp || 0) - AWK_COST_XP);
+      if (!isAdmin) stats.xp = Math.max(0, (stats.xp || 0) - AWK_COST_XP);
       a.active = true;
       a.startedAt = Date.now();
       a.element = elementOf(profile);
@@ -689,11 +695,13 @@
       if (manual) showToast('Đã tắt Thức tỉnh. Hồi 2 giờ mới mở lại.', 'info');
     }
     function awkSkillLeft(skillId) {
+      if (isAdmin) return 999; // Admin luôn còn lượt đánh
       const a = awkState();
       return Math.max(0, AWK_USES_PER_SKILL - (a.uses[skillId] || 0));
     }
     function awkCastReady(skillId) {
       if (!isAwakened()) return { ok: false, reason: 'Chưa Thức tỉnh.' };
+      if (isAdmin) return { ok: true }; // Admin đánh liên tục không giới hạn
       if (awkSkillLeft(skillId) <= 0) return { ok: false, reason: 'Chiêu này đã hết 2 lần đánh.' };
       if ((stats.xp || 0) < AWK_HIT_COST_XP) return { ok: false, reason: `Cần ${AWK_HIT_COST_XP} XP mỗi phát.` };
       return { ok: true };
@@ -886,6 +894,7 @@
       return total;
     }
     function addRP(n) {
+      if (!isAdmin) return; // Không ai được cộng RP trừ admin
       syncEvent(); // chốt điểm cũ trước khi cộng
       const before = rankOf(stats.rp);
       n = boosted(n, 'rp');
@@ -982,61 +991,8 @@
     }
     // Gọi một lần khi làm xong bài
     function awardRP() {
-      const d = dailyData();
-      const graded = state.questions.filter(q => q.type !== 'essay'); // tự luận tự chấm nên không tính
-      const right = graded.filter(q => state.answers[q.id]?.isCorrect).length;
-      const acc = graded.length ? right / graded.length : 0;
-      let gain = 0;
-      const notes = [];
-      if (graded.length >= RP_MIN_QUESTIONS && !state.duel) stats.chestReady = today();
-      if (state.duel) notes.push('Đấu 1-1 không tính RP');
-      else if (!freeNow() && (state.custom || state.mode === 'weak')) notes.push('Bài ôn lại câu sai không tính RP');
-      else if (graded.length < (freeNow() ? 1 : RP_MIN_QUESTIONS)) notes.push(`Cần ít nhất ${freeNow() ? 1 : RP_MIN_QUESTIONS} câu máy chấm mới có RP`);
-      else if (!freeNow() && acc < RP_MIN_ACCURACY) notes.push(`Đúng dưới ${RP_MIN_ACCURACY * 100}% nên chưa có RP`);
-      else {
-        const key = `${state.subject}:${state.mode}`;
-        const times = freeNow() ? 0 : (d.plays[key] || 0);
-        if (freeNow()) notes.push('🎉 Sự kiện: không giới hạn RP đến hết ' + FREE_UNTIL);
-        const accuracyBonus = acc === 1 ? 1.5 : acc >= 0.8 ? 1.25 : 1;
-        if (times >= RP_EXHAUST_AFTER) {
-          // Hết lượt: chỉ còn 1 RP cho đến khi làm đủ phần khác
-          gain = RP_EXHAUST_FLAT;
-          const need = Math.max(0, RP_RESET_OTHER - (d.recover[key] || 0));
-          notes.push(`Đúng ${right}/${graded.length} câu nhưng đã hết lượt → chỉ +${RP_EXHAUST_FLAT} RP`);
-          notes.push(need ? `Làm thêm ${need} phần khác để mở lại RP bình thường` : 'Sắp mở lại RP bình thường');
-        } else {
-          const repeat = times === 0 ? 1 : 0.5; // lần 1: đủ, lần 2: nửa
-          gain = Math.round(right * RP_PER_CORRECT * accuracyBonus * repeat);
-          notes.push(`Đúng ${right}/${graded.length} câu${accuracyBonus > 1 ? `, thưởng chính xác x${accuracyBonus}` : ''}`);
-          if (times === 1) notes.push('Làm lại phần này lần 2 trong ngày: còn một nửa RP');
-        }
-        // Đếm lượt phần này
-        d.plays[key] = (d.plays[key] || 0) + 1;
-        // Mỗi lần hoàn thành 1 phần hợp lệ → cộng recover cho các phần KHÁC đã hết lượt
-        d.recover ??= {};
-        Object.keys(d.plays).forEach(other => {
-          if (other === key) return;
-          if ((d.plays[other] || 0) < RP_EXHAUST_AFTER) return;
-          d.recover[other] = (d.recover[other] || 0) + 1;
-          if (d.recover[other] >= RP_RESET_OTHER) {
-            d.plays[other] = 0;
-            d.recover[other] = 0;
-            notes.push(`Đã mở lại RP bình thường cho phần khác (sau ${RP_RESET_OTHER} phần)`);
-          }
-        });
-      }
-      if (!state.duel && d.correct >= DAILY_GOAL && !d.rewarded && (freeNow() || d.rp < RP_DAILY_CAP)) {
-        d.rewarded = true;
-        gain += DAILY_REWARD;
-        notes.push(`Nhiệm vụ hằng ngày +${DAILY_REWARD}`);
-      }
-      // Trong thời gian mở giới hạn (đến hết sự kiện): không chạm trần RP ngày
-      const allowed = freeNow() ? gain : Math.min(gain, Math.max(0, RP_DAILY_CAP - d.rp));
-      if (!freeNow() && (allowed < gain || d.rp + allowed >= RP_DAILY_CAP)) notes.push(`Đã chạm giới hạn ${RP_DAILY_CAP} RP hôm nay`);
-      d.rp += allowed;
-      state.rpNote = notes.join(' • ');
+      state.rpNote = 'Hệ thống hiện tạm tắt tính điểm RP.';
       saveStats();
-      if (allowed) addRP(allowed);
     }
     function stopTimer() { clearInterval(timerId); timerId = null; timerKey = null; }
     function syncTimer() {
@@ -3074,7 +3030,7 @@
         if (!db) return showToast('Chưa kết nối Firebase.', 'error');
         await sendHit({ targetId, targetName, element: elementOf(profile), skillName: sk.name, damage: sk.dmg, skillId: sk.id });
         const a = awkState();
-        a.uses[skillId] = (Number(a.uses[skillId]) || 0) + 1;
+        if (!isAdmin) a.uses[skillId] = (Number(a.uses[skillId]) || 0) + 1;
         if (AWK_HIT_COST_XP > 0) stats.xp = Math.max(0, (stats.xp || 0) - AWK_HIT_COST_XP);
         saveStats();
         SoundFX.finish();
@@ -3469,13 +3425,10 @@
       startMode('weak', list, 'Hộp ôn thông minh');
     }
     function bossReward() {
-      const x = X(), d = dailyData();
+      const x = X();
       x.bossWins = (x.bossWins || 0) + 1;
-      d.bossWins = (d.bossWins || 0) + 1;
-      if (!freeNow() && d.bossWins > 2) { boss.note = 'Hôm nay đã nhận đủ 2 lần RP từ boss.'; return saveStats(); }
-      const n = freeNow() ? 20 : Math.max(0, Math.min(20, RP_DAILY_CAP - d.rp));
-      d.rp += n; boss.note = n ? `Bạn nhận +${n} RP!` : 'Đã chạm giới hạn RP hôm nay.';
-      if (n) addRP(n); else saveStats();
+      boss.note = 'Hệ thống hiện tạm tắt tính điểm RP.';
+      saveStats();
     }
     // ===== Cửa sổ chung =====
     function sheet(title, html) {
