@@ -151,6 +151,35 @@
     .flip.on span { transform:rotateY(360deg); background:linear-gradient(115deg,#f59e0b,#fde68a,#f0abfc,#7dd3fc,#f59e0b); background-size:250%; color:#2a1400; animation:hue 4s linear infinite; }
     .rain { position:relative; height:55dvh; overflow:hidden; border-radius:1rem; background:rgba(0,0,0,.25); }
     .rain button { position:absolute; width:48%; top:0; padding:.6rem; border-radius:1rem; background:#312e81; font-size:.85rem; }
+
+    /* ===== Hiệu ứng thử thách ===== */
+    #boss[open] { animation:zoomIn .45s cubic-bezier(.2,1.6,.4,1); box-shadow:0 0 40px -6px #c084fc; }
+    @keyframes zoomIn { from { transform:scale(.6) rotate(-4deg); opacity:0; } }
+    #boss [data-i], #boss li, #boss .flip { animation:slideIn .45s both; }
+    #boss :nth-child(2) { animation-delay:.08s; } #boss :nth-child(3) { animation-delay:.16s; } #boss :nth-child(4) { animation-delay:.24s; }
+    #boss .rain [data-i] { animation:none; border:2px solid #7dd3fc; box-shadow:0 0 14px #38bdf8; }
+    @keyframes slideIn { from { opacity:0; translate:-40px 0; } }
+    #boss .boss-face { filter:drop-shadow(0 0 18px #c084fc); }
+    #boss.rage { box-shadow:0 0 50px -4px #f43f5e; background:radial-gradient(circle at 50% 0,#7f1d1d,#160f2b 70%); }
+    #boss.rage .boss-face { filter:drop-shadow(0 0 24px #f43f5e); animation-duration:.9s; }
+    #boss .hp i { background-size:200% 100%; background-image:linear-gradient(90deg,#f43f5e,#fbbf24,#f43f5e); animation:hue 2s linear infinite; }
+    .rain { background:repeating-linear-gradient(105deg,transparent 0 22px,rgba(125,211,252,.14) 22px 24px),linear-gradient(#0c1e3e,#0b0f24) !important; background-size:auto 200px,auto; animation:pour 1.2s linear infinite; }
+    @keyframes pour { to { background-position:-52px 200px,0 0; } }
+    #boss[data-mode="🗺️"] { background:linear-gradient(#0e7490,#082f49); }
+    #boss[data-mode="🗺️"] button.block { animation:float 3s ease-in-out infinite; }
+    .banner { position:absolute; left:0; right:0; top:35%; text-align:center; font-size:2.2rem; font-weight:900; color:#fde68a; text-shadow:0 0 20px #f97316,0 4px 0 #7c2d12; pointer-events:none; }
+    @media (prefers-reduced-motion: reduce) { .banner { display:none; } }
+
+    /* ===== Hiệu ứng đợt 3 ===== */
+    .enter { animation:enter .5s cubic-bezier(.2,1.4,.4,1) both; }
+    @keyframes enter { from { opacity:0; translate:0 30px; scale:.95; } }
+    #toast-container > * { animation:enter .45s cubic-bezier(.2,1.8,.4,1) both; }
+    .fly { position:fixed; width:6px; height:6px; border-radius:50%; background:#fde68a; box-shadow:0 0 12px 4px #fbbf24; pointer-events:none; z-index:-1; animation:wander 9s ease-in-out infinite alternate; }
+    @keyframes wander { 25% { translate:40px -30px; opacity:.2; } 60% { translate:-30px -60px; opacity:1; } 100% { translate:30px 20px; opacity:.3; } }
+    body.streak-hot #app { filter:drop-shadow(0 0 14px rgba(251,146,60,.55)); }
+    body.focus-mode .fly { display:none; }
+    body.focus-mode.streak-hot #app { filter:none; }
+    @media (prefers-reduced-motion: reduce) { .fly { display:none; } }
   </style>
 </head>
 <body class="text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500/40 selection:text-white">
@@ -1373,6 +1402,7 @@
       } else app.innerHTML = state.exam ? renderExamResult() : renderResults();
       syncTimer();
       fxAfterRender();
+      moreFx();
     }
 
     const MASCOT = `
@@ -2658,8 +2688,10 @@
       if (pool.length < 8) return showToast('Môn này chưa đủ câu trắc nghiệm.', 'amber');
       rain = null;
       boss = { pool, i: 0, hp: 100, lives: 3, combo: 0, busy: false };
+      const d = document.getElementById('boss'); d.dataset.mode = '👹'; d.classList.remove('rage');
       drawBoss();
-      const d = document.getElementById('boss'); if (!d.open) d.showModal();
+      if (!d.open) d.showModal();
+      banner('⚔️ VÀO TRẬN!');
     }
     function drawBoss() {
       const d = document.getElementById('boss'), q = boss.pool[boss.i];
@@ -2684,14 +2716,20 @@
       if (!calm()) {
         const r = d.querySelector('.boss-face').getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
         bit(x, y, text, ok ? '#fbbf24' : '#fb7185', 0, -70, 900, 28, d);
-        if (ok) firework(x, y, d);
+        if (ok) { firework(x, y, d); bit(x, y, '⚔️', '#fff', 90, -40, 600, 56, d); }
+        else burst(d.querySelector('.boss-face'), ['💥', '🔥'], 10);
+        if (!ok) d.querySelector('.boss-face').animate([{ scale: 1 }, { scale: 1.6 }, { scale: 1 }], { duration: 600 });
+        if (boss.combo >= 3) banner(`🔥 COMBO x${boss.combo}`);
         (ok ? d.querySelector('.boss-face') : d).animate([{ translate: '0' }, { translate: '-10px' }, { translate: '10px' }, { translate: '-6px' }, { translate: '0' }], { duration: 350 });
       }
       const fight = boss;
       setTimeout(() => {
         if (boss !== fight || !d.open) return;
-        boss.i++; boss.busy = false; drawBoss();
-        if (boss.hp <= 0) party(d);
+        const wasRage = d.classList.contains('rage');
+        boss.i++; boss.busy = false; d.classList.toggle('rage', boss.hp > 0 && boss.hp <= 35); drawBoss();
+        if (boss.hp <= 0) { party(d); banner('🏆 CHIẾN THẮNG!'); }
+        else if (!boss.lives || !boss.pool[boss.i]) banner('💀 THUA RỒI');
+        else if (!wasRage && boss.hp <= 35) banner('😡 BOSS NỔI GIẬN!');
       }, 900);
     }
 
@@ -2724,6 +2762,7 @@
     // ===== Cửa sổ chung =====
     function sheet(title, html) {
       const d = document.getElementById('boss'); boss = null; rain = null;
+      d.dataset.mode = title.split(' ')[0]; d.classList.remove('rage');
       d.innerHTML = `<div class="flex justify-between items-center mb-3"><h2 class="font-black text-lg">${title}</h2><button onclick="document.getElementById('boss').close();render()" class="px-3 py-1 rounded-full bg-white/10 text-sm">Đóng</button></div>${html}`;
       if (!d.open) d.showModal();
       return d;
@@ -2738,7 +2777,9 @@
     }
     function feedPet() {
       const x = X(); if (!x.flour) return;
-      x.fed = (x.fed || 0) + x.flour; x.flour = 0; saveStats(); openPet(); party(document.getElementById('boss'));
+      x.fed = (x.fed || 0) + x.flour; x.flour = 0; saveStats(); openPet(); party(stage()); banner('😋 NGON QUÁ!');
+      const pet = stage().querySelector('.relative'); burst(pet, ['💖', '🥟', '✨']);
+      if (!calm()) pet.animate([{ scale: 1 }, { scale: '1.3 .7' }, { scale: '.85 1.2' }, { scale: 1 }], { duration: 700 });
     }
     // 2. Bản đồ đảo
     function openMap() {
@@ -2760,6 +2801,7 @@
       sheet('🌧️ Mưa đáp án', '');
       rain = { pool, i: 0, lives: 3, score: 0 };
       drawRain();
+      banner('🌧️ BẮT ĐẦU!');
     }
     function drawRain() {
       const g = rain, d = document.getElementById('boss'), q = g.pool[g.i];
@@ -2771,6 +2813,8 @@
         done = true;
         const ok = i >= 0 && isRight(q, i);
         d.querySelectorAll('[data-i]').forEach(b => { b.getAnimations().forEach(a => a.pause()); if (isRight(q, +b.dataset.i)) b.style.background = '#047857'; });
+        burst(d.querySelector(i >= 0 ? `[data-i="${i}"]` : '.rain'), ok ? ['⭐', '✨'] : ['💦', '💧']);
+        banner(ok ? '✅ CHUẨN!' : '💦 HỤT RỒI');
         if (ok) { g.score++; track(q.id, true); saveStats(); if (!calm()) firework(innerWidth / 2, innerHeight / 2, d); }
         else { g.lives--; track(q.id, false); saveStats(); }
         setTimeout(() => { if (rain === g && d.open) { g.i++; drawRain(); } }, 900);
@@ -2806,6 +2850,64 @@
           <ol class="text-sm space-y-1 mb-3">${list.slice(0, 5).map((p, i) => `<li>${['🥇', '🥈', '🥉', '4.', '5.'][i]} ${esc(p.name)}: <b>${p.dmg}</b></li>`).join('') || '<li>Chưa ai ra đòn.</li>'}</ol>
           <button onclick="startBoss()" class="btn-bun w-full py-3 rounded-full font-black">Đánh góp sát thương</button>`);
       } catch (e) { sheet('🐉 Boss cả lớp', '<p>Không tải được. Kiểm tra mạng rồi mở lại.</p>'); }
+    }
+
+    const stage = () => document.getElementById('boss');
+    function banner(text) {
+      if (calm()) return;
+      const el = document.createElement('div'); el.className = 'banner'; el.textContent = text; stage().appendChild(el);
+      play(el, [{ transform: 'scale(3)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: .25 }, { transform: 'scale(1.05)', opacity: 1, offset: .75 }, { transform: 'translateY(-50px)', opacity: 0 }], 1400);
+    }
+    function burst(el, icons, n = 14) {
+      if (calm() || !el) return;
+      const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; bit(x, y, icons[i % icons.length], '#fde68a', Math.cos(a) * 110, Math.sin(a) * 110, 900, 22, stage()); }
+    }
+    // Tàn lửa / bong bóng bay lên trong cửa sổ thử thách
+    setInterval(() => {
+      const d = stage();
+      if (!d.open || !wow() || document.hidden) return;
+      const r = d.getBoundingClientRect();
+      const icon = { '🗺️': '🫧', '🥟': '💖', '🃏': '✨', '🌧️': '💧' }[d.dataset.mode] || '🔥';
+      bit(r.left + Math.random() * r.width, r.bottom - 10, icon, '#fbbf24', Math.random() * 40 - 20, -r.height * .7, 2200, 13, d);
+    }, 280);
+
+    // Đom đóm nền
+    for (let i = 0; i < 14; i++) {
+      const f = document.createElement('i'); f.className = 'fly';
+      f.style.cssText = `left:${Math.random() * 100}vw;top:${Math.random() * 100}vh;animation-delay:-${Math.random() * 9}s`;
+      document.body.appendChild(f);
+    }
+    // Vòng sóng khi bấm nút
+    document.addEventListener('pointerdown', e => {
+      const btn = e.target.closest('button');
+      if (!btn || btn.disabled || !wow()) return;
+      const host = btn.closest('dialog') || document.body;
+      const ring = temp(`left:${e.clientX}px;top:${e.clientY}px;width:20px;height:20px;border-radius:50%;border:3px solid #fbbf24`);
+      host.appendChild(ring);
+      play(ring, [{ transform: 'translate(-50%,-50%) scale(.5)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(5)', opacity: 0 }], 500);
+    });
+    // Hiệu ứng sau mỗi lần vẽ màn hình
+    let seenView = '', seenScore = {};
+    function moreFx() {
+      document.body.classList.toggle('streak-hot', state.view === 'quiz' && state.streak >= 3);
+      const changed = seenView !== state.view; seenView = state.view;
+      if (!changed || !wow()) return;
+      document.querySelectorAll('#app > div > *').forEach((el, i) => {
+        el.style.animationDelay = Math.min(i * 70, 600) + 'ms'; el.classList.add('enter');
+        el.addEventListener('animationend', ev => { if (ev.target === el) el.classList.remove('enter'); });
+      });
+      // Số XP / RP chạy lên
+      document.querySelectorAll('header span.rounded-full').forEach(el => {
+        const m = el.textContent.match(/^(\D*)(\d+) (XP|RP)/); if (!m) return;
+        const to = +m[2], from = seenScore[m[3]] ?? 0, start = performance.now(); seenScore[m[3]] = to;
+        const step = t => { const k = Math.max(0, Math.min(1, (t - start) / 900)); el.textContent = `${m[1]}${Math.round(from + (to - from) * k)} ${m[3]}`; if (k < 1) requestAnimationFrame(step); };
+        requestAnimationFrame(step);
+      });
+      if (state.view === 'results') {
+        [0, 1, 2].forEach(i => setTimeout(() => bit(innerWidth * (.3 + i * .2), innerHeight * .3, '⭐', '#fbbf24', 0, -60, 1300, 56), i * 300));
+        setTimeout(() => { for (let i = 0; i < 30; i++) bit(i % 2 ? 0 : innerWidth, innerHeight, ['🎉', '✨', '⭐'][i % 3], '#fff', (i % 2 ? 1 : -1) * Math.random() * innerWidth * .7, -innerHeight * (.4 + Math.random() * .5), 1600, 22); }, 200);
+      }
     }
 
     if (auth) auth.onAuthStateChanged(onUser);
