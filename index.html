@@ -145,6 +145,12 @@
     .spot { background-image:radial-gradient(14rem circle at var(--mx,50%) var(--my,-50%), rgba(251,191,36,.16), transparent 60%), linear-gradient(160deg,rgba(52,45,88,.88),rgba(28,25,52,.9)) !important; }
     header h1 span { background-size:200% 100%; background-image:linear-gradient(90deg,#fcd34d,#fb7185,#c084fc,#38bdf8,#fcd34d) !important; animation:hue 5s linear infinite; }
     @keyframes hue { to { background-position:-200% 0; } }
+
+    .flip { perspective:600px; border:0; background:none; }
+    .flip span { display:grid; place-items:center; height:7rem; border-radius:1rem; padding:.4rem; text-align:center; font-weight:800; font-size:.75rem; background:#2b2550; transition:transform .5s; }
+    .flip.on span { transform:rotateY(360deg); background:linear-gradient(115deg,#f59e0b,#fde68a,#f0abfc,#7dd3fc,#f59e0b); background-size:250%; color:#2a1400; animation:hue 4s linear infinite; }
+    .rain { position:relative; height:55dvh; overflow:hidden; border-radius:1rem; background:rgba(0,0,0,.25); }
+    .rain button { position:absolute; width:48%; top:0; padding:.6rem; border-radius:1rem; background:#312e81; font-size:.85rem; }
   </style>
 </head>
 <body class="text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500/40 selection:text-white">
@@ -585,7 +591,8 @@
       else if (acc < RP_MIN_ACCURACY) notes.push(`Đúng dưới ${RP_MIN_ACCURACY * 100}% nên chưa có RP`);
       else {
         const key = `${state.subject}:${state.mode}`;
-        const times = d.plays[key] || 0;
+        const times = freeNow() ? 0 : (d.plays[key] || 0);
+        if (freeNow()) notes.push('Đang mở giới hạn: làm lại vẫn nhận đủ RP');
         const accuracyBonus = acc === 1 ? 1.5 : acc >= 0.8 ? 1.25 : 1;
         if (times >= RP_EXHAUST_AFTER) {
           // Hết lượt: chỉ còn 1 RP cho đến khi làm đủ phần khác
@@ -600,7 +607,7 @@
           if (times === 1) notes.push('Làm lại phần này lần 2 trong ngày: còn một nửa RP');
         }
         // Đếm lượt phần này
-        d.plays[key] = times + 1;
+        d.plays[key] = (d.plays[key] || 0) + 1;
         // Mỗi lần hoàn thành 1 phần hợp lệ → cộng recover cho các phần KHÁC đã hết lượt
         d.recover ??= {};
         Object.keys(d.plays).forEach(other => {
@@ -786,6 +793,7 @@
         chestReady: p.chestReady || null,
         chestOpened: p.chestOpened || null,
         event: p.event || null,
+        extra: p.extra || {},
         bonus: { rp: Number(p.bonus?.rp) || 0, xp: Number(p.bonus?.xp) || 0 },
         grants: (p.grants && typeof p.grants === 'object') ? p.grants : (p.granted7k ? { '9fK555cK6KWtesj7ddXQR7JaVDg2': true } : {})
       };
@@ -804,7 +812,7 @@
       // Thông tin hiện trên hồ sơ công khai: KHÔNG đưa tên đăng nhập hay câu sai vào đây
       if (sendCard) data.card = { done: stats.completedIds.length, best: stats.bestStreak,
         days: stats.days?.count || 0, last: stats.days?.last || '', on: !document.hidden && !leaving, seen: serverNow() };
-      if (sendCard) { syncEvent(); data.card.ev = stats.event; }
+      if (sendCard) { syncEvent(); data.card.ev = stats.event; if (stats.extra?.war) data.card.war = stats.extra.war; }
       return data;
     }
     async function pushToServer() {
@@ -1099,6 +1107,7 @@
     }
 
     function mark(id, ok) {
+      track(id, ok);
       if (!state.exam) fxAnswer(ok);
       if (!ok) { stats.wrong ??= {}; stats.wrong[id] = (stats.wrong[id] || 0) + 1; }
       if (!stats.completedIds.includes(id)) stats.completedIds.push(id);
@@ -2523,6 +2532,12 @@
         ${btn("leaveDuel();show('duel')", '⚔️ Đấu 1 chọi 1')}
         ${btn("show('wrong')", '📕 Sổ câu sai')}
         ${DATA[state.subject].mcq.length >= 8 ? btn('startBoss()', '👹 Đấu boss', 'btn-bun') : ''}
+        ${btn('openPet()', '🥟 Nuôi bánh')}
+        ${btn('openMap()', '🗺️ Phiêu lưu')}
+        ${btn('startRain()', '🌧️ Mưa đáp án')}
+        ${btn('reviewDue()', `🧠 Cần ôn: ${dueList().length}`)}
+        ${btn('openCards()', '🃏 Thẻ sưu tầm')}
+        ${btn('openWar()', '🐉 Boss cả lớp')}
         ${btn('openPlayers()', '👥 Người chơi')}
         ${btn('openPlayer(currentUser)', '🪪 Hồ sơ của tôi')}
         ${isAdmin ? btn("editing=null;show('admin')", '🛠 Quản trị') : ''}
@@ -2641,6 +2656,7 @@
     function startBoss() {
       const pool = shuffleArray([...DATA[state.subject].mcq]).slice(0, 15);
       if (pool.length < 8) return showToast('Môn này chưa đủ câu trắc nghiệm.', 'amber');
+      rain = null;
       boss = { pool, i: 0, hp: 100, lives: 3, combo: 0, busy: false };
       drawBoss();
       const d = document.getElementById('boss'); if (!d.open) d.showModal();
@@ -2654,15 +2670,16 @@
         <p class="text-center text-xs text-slate-300 mt-1">Bánh Bao Cháy: ${Math.max(0, boss.hp)}/100</p>
         ${end ? `<p class="text-center text-xl font-black my-4">${end}</p><button onclick="startBoss()" class="btn-bun w-full py-3 rounded-full font-black">Đấu lại</button>`
           : `<div class="font-bold my-3 leading-relaxed">${q.question}</div><div class="space-y-2">${q.options.map((o, i) => `<button data-i="${i}" onclick="hitBoss(${i})" class="w-full text-left px-4 py-3 rounded-2xl bg-white/10 border border-white/15">${o}</button>`).join('')}</div>`}
-        <p class="text-center text-xs text-slate-400 mt-3">Chơi vui, không tính XP hay RP.</p>`;
+        <p class="text-center text-xs text-slate-400 mt-3">Đúng 1 câu +5 XP. Hạ boss +20 RP. ${boss.note || ''}</p>`;
     }
     function hitBoss(i) {
       if (!boss || boss.busy) return;
       boss.busy = true;
       const d = document.getElementById('boss'), q = boss.pool[boss.i], ok = isRight(q, i);
+      track(q.id, ok); saveStats();
       d.querySelectorAll('[data-i]').forEach(b => { if (isRight(q, +b.dataset.i)) b.style.background = '#047857'; else if (+b.dataset.i === i) b.style.background = '#9f1239'; });
       let text;
-      if (ok) { boss.combo++; const dmg = 12 + Math.min(boss.combo - 1, 4) * 2; boss.hp -= dmg; text = `-${dmg}${boss.combo > 1 ? ' COMBO x' + boss.combo : ''}`; }
+      if (ok) { addXP(5); boss.combo++; const dmg = 12 + Math.min(boss.combo - 1, 4) * 2; boss.hp -= dmg; addWar(dmg); if (boss.hp <= 0) bossReward(); text = `-${dmg}${boss.combo > 1 ? ' COMBO x' + boss.combo : ''}`; }
       else { boss.combo = 0; boss.lives--; text = '-1 ❤️'; }
       if (!calm()) {
         const r = d.querySelector('.boss-face').getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
@@ -2676,6 +2693,119 @@
         boss.i++; boss.busy = false; drawBoss();
         if (boss.hp <= 0) party(d);
       }, 900);
+    }
+
+    // ===== Điểm thưởng, ôn thông minh =====
+    const FREE_UNTIL = '2026-12-30'; // mở giới hạn lượt đến hết ngày này
+    const freeNow = () => today() <= FREE_UNTIL;
+    const X = () => (stats.extra ??= {});
+    function track(id, ok) {
+      const x = X(); x.srs ??= {};
+      if (ok) { x.flour = (x.flour || 0) + 1; x.right = (x.right || 0) + 1; }
+      const c = x.srs[id];
+      if (!ok) x.srs[id] = { step: 0, due: today(1) };
+      else if (c && c.due <= today()) { if (c.step >= 2) delete x.srs[id]; else x.srs[id] = { step: c.step + 1, due: today([3, 7][c.step]) }; }
+    }
+    const dueList = () => Object.entries(X().srs || {}).filter(([, c]) => c.due <= today()).map(([id]) => findQ(id)).filter(Boolean);
+    function reviewDue() {
+      const list = dueList();
+      if (!list.length) return showToast('Hôm nay không có câu cần ôn. Câu sai sẽ quay lại sau 1, 3, 7 ngày.', 'success');
+      startMode('weak', list, 'Hộp ôn thông minh');
+    }
+    function bossReward() {
+      const x = X(), d = dailyData();
+      x.bossWins = (x.bossWins || 0) + 1;
+      d.bossWins = (d.bossWins || 0) + 1;
+      if (!freeNow() && d.bossWins > 2) { boss.note = 'Hôm nay đã nhận đủ 2 lần RP từ boss.'; return saveStats(); }
+      const n = Math.max(0, Math.min(20, RP_DAILY_CAP - d.rp));
+      d.rp += n; boss.note = n ? `Bạn nhận +${n} RP!` : 'Đã chạm giới hạn RP hôm nay.';
+      if (n) addRP(n); else saveStats();
+    }
+    // ===== Cửa sổ chung =====
+    function sheet(title, html) {
+      const d = document.getElementById('boss'); boss = null; rain = null;
+      d.innerHTML = `<div class="flex justify-between items-center mb-3"><h2 class="font-black text-lg">${title}</h2><button onclick="document.getElementById('boss').close();render()" class="px-3 py-1 rounded-full bg-white/10 text-sm">Đóng</button></div>${html}`;
+      if (!d.open) d.showModal();
+      return d;
+    }
+    // 1. Nuôi bánh
+    const PET = [[0, 'Bột nhào', ''], [20, 'Bánh con', '🎀'], [60, 'Bánh lớn', '🎩'], [150, 'Bánh học giả', '👓'], [300, 'Bánh huyền thoại', '🦸']];
+    function openPet() {
+      const x = X(), fed = x.fed || 0, i = PET.filter(p => fed >= p[0]).length - 1, next = PET[i + 1];
+      sheet('🥟 Nuôi bánh bao', `<div class="text-center"><div class="mx-auto relative" style="width:${6 + i * 1.5}rem">${bunSVG(profile)}<div class="text-3xl">${PET.slice(1, i + 1).map(p => p[2]).join('')}</div></div>
+        <p class="font-black mt-2">${PET[i][1]}</p><p class="text-sm text-slate-300 mb-3">${next ? `Còn ${next[0] - fed} bột để thành ${next[1]}` : 'Đã lớn tối đa'}</p>
+        <button onclick="feedPet()" class="btn-bun w-full py-3 rounded-full font-black">Cho ăn ${x.flour || 0} bột</button><p class="text-xs text-slate-400 mt-2">Mỗi câu đúng được 1 bột.</p></div>`);
+    }
+    function feedPet() {
+      const x = X(); if (!x.flour) return;
+      x.fed = (x.fed || 0) + x.flour; x.flour = 0; saveStats(); openPet(); party(document.getElementById('boss'));
+    }
+    // 2. Bản đồ đảo
+    function openMap() {
+      const sub = DATA[state.subject], names = { mcq: 'Đảo Trắc Nghiệm', tf: 'Đảo Đúng Sai', short: 'Đảo Trả Lời Ngắn', essay: 'Đảo Ghi Nhớ' };
+      let open = true;
+      const isle = (label, ok, click, info) => `<button ${ok ? `onclick="${click}"` : 'disabled'} class="block w-full text-left px-4 py-3 my-2 rounded-full ${ok ? 'bg-emerald-600/40' : 'bg-white/5 opacity-50'}"><b>${ok ? '🏝️' : '🔒'} ${label}</b><br><small>${info}</small></button>`;
+      const rows = Object.keys(names).filter(k => sub[k]?.length).map(k => {
+        const done = sub[k].filter(q => stats.completedIds.includes(q.id)).length, ok = open;
+        open = open && done >= sub[k].length / 2;
+        return isle(names[k], ok, `document.getElementById('boss').close();startMode('${k}')`, `${done}/${sub[k].length} câu, làm một nửa để mở đảo kế`);
+      }).join('');
+      sheet(`🗺️ ${sub.name}`, rows + isle('Hang Boss 👹', open && sub.mcq.length >= 8, 'startBoss()', 'Cuối hành trình'));
+    }
+    // 3. Mưa đáp án
+    let rain = null;
+    function startRain() {
+      const pool = shuffleArray([...DATA[state.subject].mcq]).slice(0, 10);
+      if (!pool.length) return showToast('Môn này chưa có câu trắc nghiệm.', 'amber');
+      sheet('🌧️ Mưa đáp án', '');
+      rain = { pool, i: 0, lives: 3, score: 0 };
+      drawRain();
+    }
+    function drawRain() {
+      const g = rain, d = document.getElementById('boss'), q = g.pool[g.i];
+      if (!g.lives || !q) return void sheet('🌧️ Kết thúc', `<p class="text-center text-2xl font-black my-4">Đúng ${g.score}/${g.pool.length}</p><button onclick="startRain()" class="btn-bun w-full py-3 rounded-full font-black">Chơi lại</button>`);
+      d.innerHTML = `<div class="flex justify-between text-sm font-black"><span>${'❤️'.repeat(g.lives)}</span><button onclick="document.getElementById('boss').close();render()">Thoát</button></div><div class="font-bold my-2">${q.question}</div><div class="rain">${q.options.map((o, i) => `<button data-i="${i}" style="left:${i % 2 * 52}%">${o}</button>`).join('')}</div>`;
+      let done = false;
+      const end = i => {
+        if (done || rain !== g || !d.open) return;
+        done = true;
+        const ok = i >= 0 && isRight(q, i);
+        d.querySelectorAll('[data-i]').forEach(b => { b.getAnimations().forEach(a => a.pause()); if (isRight(q, +b.dataset.i)) b.style.background = '#047857'; });
+        if (ok) { g.score++; track(q.id, true); saveStats(); if (!calm()) firework(innerWidth / 2, innerHeight / 2, d); }
+        else { g.lives--; track(q.id, false); saveStats(); }
+        setTimeout(() => { if (rain === g && d.open) { g.i++; drawRain(); } }, 900);
+      };
+      const h = d.querySelector('.rain').clientHeight;
+      d.querySelectorAll('[data-i]').forEach((b, i) => {
+        b.onclick = () => end(i);
+        const a = b.animate([{ transform: `translateY(${-b.offsetHeight}px)` }, { transform: `translateY(${h}px)` }], { duration: 10000, delay: [0, 700, 1500, 2200][i], fill: 'both' });
+        a.onfinish = () => { if (isRight(q, i)) end(-1); };
+      });
+    }
+    // 5. Thẻ sưu tầm
+    function openCards() {
+      const x = X(), r = x.right || 0;
+      const cards = [['🥟', 'Bánh Tập Sự', r >= 10, 'Đúng 10 câu'], ['🔥', 'Bánh Lửa', r >= 50, 'Đúng 50 câu'], ['❄️', 'Bánh Băng', r >= 100, 'Đúng 100 câu'], ['⚡', 'Bánh Sấm', r >= 200, 'Đúng 200 câu'], ['👑', 'Bánh Hoàng Đế', r >= 400, 'Đúng 400 câu'], ['🐉', 'Bánh Diệt Boss', x.bossWins >= 1, 'Hạ 1 boss']];
+      sheet('🃏 Thẻ sưu tầm', `<div class="grid grid-cols-3 gap-2">${cards.map(c => `<button class="flip" onclick="this.classList.toggle('on')"><span><b class="text-3xl">${c[2] ? c[0] : '❔'}</b>${c[2] ? c[1] : c[3]}</span></button>`).join('')}</div>`);
+    }
+    // 6. Boss cả lớp
+    const WAR_HP = 3000;
+    function addWar(n) {
+      const x = X();
+      if (x.war?.week !== weekKey()) x.war = { week: weekKey(), dmg: 0 };
+      x.war.dmg += n; saveStats();
+    }
+    async function openWar() {
+      const d = sheet('🐉 Boss cả lớp', '<p>Đang tải…</p>');
+      try {
+        await pushToServer();
+        const list = (await db.collection('players').limit(300).get()).docs.map(a => a.data()).filter(p => p.card?.war?.week === weekKey()).map(p => ({ name: p.name, dmg: Number(p.card.war.dmg) || 0 })).sort((a, b) => b.dmg - a.dmg);
+        if (!d.open) return;
+        const total = list.reduce((t, p) => t + p.dmg, 0), left = Math.max(0, WAR_HP - total);
+        sheet('🐉 Boss cả lớp', `<div class="text-6xl text-center">${left ? '🐉' : '🏆'}</div><div class="hp"><i style="width:${left / WAR_HP * 100}%"></i></div><p class="text-center text-sm my-2">Máu tuần này: ${left}/${WAR_HP}</p>
+          <ol class="text-sm space-y-1 mb-3">${list.slice(0, 5).map((p, i) => `<li>${['🥇', '🥈', '🥉', '4.', '5.'][i]} ${esc(p.name)}: <b>${p.dmg}</b></li>`).join('') || '<li>Chưa ai ra đòn.</li>'}</ol>
+          <button onclick="startBoss()" class="btn-bun w-full py-3 rounded-full font-black">Đánh góp sát thương</button>`);
+      } catch (e) { sheet('🐉 Boss cả lớp', '<p>Không tải được. Kiểm tra mạng rồi mở lại.</p>'); }
     }
 
     if (auth) auth.onAuthStateChanged(onUser);
