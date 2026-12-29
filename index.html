@@ -91,11 +91,50 @@
       color: #fde68a;
       backdrop-filter: blur(10px);
     }
+    /* ===== Giao diện mới ===== */
+    body[data-bg="sky"] { background-color:#07131f; background-image: radial-gradient(60rem 40rem at 0% -10%, rgba(56,189,248,.30), transparent 60%), radial-gradient(60rem 40rem at 100% 110%, rgba(45,212,191,.20), transparent 60%), radial-gradient(rgba(255,255,255,.05) 1px, transparent 1px); background-size:auto,auto,22px 22px; }
+    body[data-bg="neon"] { background-color:#12061f; background-image: radial-gradient(55rem 38rem at 0% 0%, rgba(217,70,239,.28), transparent 60%), radial-gradient(55rem 38rem at 100% 100%, rgba(124,58,237,.32), transparent 60%), radial-gradient(rgba(255,255,255,.05) 1px, transparent 1px); background-size:auto,auto,22px 22px; }
+    .glass-card { background: linear-gradient(160deg, rgba(52,45,88,.88), rgba(28,25,52,.90)); border-color: rgba(255,255,255,.16);
+      box-shadow: 0 22px 44px -26px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.10); }
+    .btn-bun { box-shadow: 0 0 18px -2px rgba(251,146,60,.65); }
+    .menu-btn { border-radius: 9999px; transition: transform .18s, box-shadow .18s; }
+    .menu-btn:hover { transform: translateY(-3px); box-shadow: 0 12px 22px -12px rgba(251,146,60,.7); }
+    .shimmer { height:2px; border-radius:2px; margin-top:-.6rem; background: linear-gradient(90deg, transparent, #fbbf24, transparent) -40% 0 / 40% 100% no-repeat, rgba(255,255,255,.08); animation: slide 2.8s linear infinite; }
+    @keyframes slide { to { background-position: 140% 0, 0 0; } }
+    #fab { position:fixed; right:14px; bottom:calc(14px + env(safe-area-inset-bottom, 0px)); z-index:40; display:flex; flex-direction:column; gap:8px; }
+    #fab button { width:44px; height:44px; border-radius:50%; background:#2b2550; border:1px solid rgba(255,255,255,.18); box-shadow:0 8px 20px -8px #000; }
+    #fab button[aria-pressed="true"] { background:#c2410c; }
+    #toast-container { bottom: 11rem; }
+    #app { padding-bottom: 5rem; }
+    body.focus-mode { background-image:none; }
+    body.focus-mode #fx-bg, body.focus-mode .shimmer, body.focus-mode .update-banner { display:none; }
+    body.focus-mode .mascot, body.focus-mode .aura { animation:none; opacity:.25; }
+    body.focus-mode header, body.focus-mode .deco { opacity:.4; }
+    body.focus-mode header:hover, body.focus-mode .deco:hover { opacity:1; }
+    #keys-dialog { margin:auto; border-radius:1.25rem; padding:1.25rem; width:min(92vw,22rem); background:#1c1934; color:#f1f5f9; border:1px solid rgba(255,255,255,.16); }
+    #keys-dialog::backdrop { background:rgba(0,0,0,.6); }
+    #keys-dialog kbd { background:rgba(255,255,255,.12); border-radius:6px; padding:1px 8px; font-weight:700; }
   </style>
 </head>
 <body class="text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500/40 selection:text-white">
   <div id="fx-bg" aria-hidden="true"></div>
   <div id="app" class="flex-1 flex flex-col w-full max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-7"></div>
+  <div id="fab">
+    <button type="button" onclick="cycleTheme()" aria-label="Đổi theme nền" title="Đổi theme (T)">🎨</button>
+    <button type="button" id="fab-focus" onclick="toggleFocus()" aria-label="Chế độ tập trung" aria-pressed="false" title="Tập trung (F)">🎯</button>
+    <button type="button" onclick="showKeys()" aria-label="Bảng phím tắt" title="Phím tắt (?)">⌨️</button>
+  </div>
+  <dialog id="keys-dialog">
+    <h2 class="font-black text-lg mb-3">Phím tắt</h2>
+    <ul class="space-y-2 text-sm">
+      <li><kbd>1</kbd>–<kbd>4</kbd> hoặc <kbd>A</kbd>–<kbd>D</kbd> chọn đáp án</li>
+      <li><kbd>Enter</kbd> nộp câu trả lời ngắn / sang câu tiếp</li>
+      <li><kbd>T</kbd> đổi theme nền</li>
+      <li><kbd>F</kbd> bật hoặc tắt chế độ tập trung</li>
+      <li><kbd>?</kbd> mở bảng này, <kbd>Esc</kbd> đóng</li>
+    </ul>
+    <form method="dialog" class="mt-4 text-right"><button class="btn-bun px-4 py-2 rounded-xl font-bold">Đóng</button></form>
+  </dialog>
   <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <script>
@@ -398,6 +437,10 @@
     const RP_GRANTS = {
       '9fK555cK6KWtesj7ddXQR7JaVDg2': 57  // Bánh Bao +57 RP
     };
+    // Cộng RP TUẦN một lần (chỉ trong đúng tuần ghi ở "week" = ngày thứ Hai)
+    const WEEK_GRANTS = {
+      '9fK555cK6KWtesj7ddXQR7JaVDg2': { week: '2026-12-28', rp: 60 }
+    };
     const boostOf = () => BOOST_ACCOUNT_ID && currentUser === BOOST_ACCOUNT_ID ? BOOST_MULT : 1;
     // Nhân điểm và ghi riêng phần cộng thêm để không tính vào sự kiện Quả Bóng Vàng
     function boosted(n, kind) {
@@ -578,7 +621,10 @@
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       for (let i = 0; i < 70; i++) {
         const c = document.createElement('div');
-        c.style.cssText = `position:fixed;top:-12px;left:${Math.random() * 100}vw;width:8px;height:12px;z-index:100;pointer-events:none;background:hsl(${Math.random() * 360} 90% 60%)`;
+        c.style.cssText = `position:fixed;top:-12px;left:${Math.random() * 100}vw;width:11px;height:11px;z-index:100;pointer-events:none;background:hsl(${Math.random() * 360} 90% 60%)`;
+        if (i % 3 === 0) c.style.clipPath = 'polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)';
+        else if (i % 3 === 1) c.style.borderRadius = '50%';
+        else c.style.clipPath = 'polygon(50% 0,100% 100%,0 100%)';
         document.body.appendChild(c);
         c.animate([{ transform: 'translateY(0) rotate(0)' }, { transform: `translate(${Math.random() * 160 - 80}px, 105vh) rotate(${Math.random() * 900}deg)` }],
           { duration: 1600 + Math.random() * 1400, easing: 'ease-in' }).onfinish = () => c.remove();
@@ -833,6 +879,12 @@
           stats.bonus.rp = (Number(stats.bonus.rp) || 0) + grantRp;
           didGrant = true;
         }
+        const wg = WEEK_GRANTS[user.uid];
+        if (wg && wg.week === weekKey() && !stats.grants['week:' + user.uid + ':' + wg.week]) {
+          stats.week = { key: wg.week, rp: weekRp() + wg.rp };
+          stats.grants['week:' + user.uid + ':' + wg.week] = true;
+          didGrant = true;
+        }
         syncEvent();
         if (!mine.exists || !pub.exists || pub.data().card?.ev?.id !== EVENT.id || didGrant) await pushToServer();
         stopBoard = db.collection('players').orderBy('rp', 'desc').limit(50).onSnapshot(
@@ -944,7 +996,7 @@
 
     function setSubject(subj) { SoundFX.click(); state.subject = subj; render(); }
     function toggleSetting(k) { SoundFX.click(); settings[k] = !settings[k]; if (k === 'sound') SoundFX.enabled = settings.sound; render(); }
-    function resetProgress() { SoundFX.click(); if (!confirm('Xoá toàn bộ XP, rank và tiến độ của tài khoản này?')) return; const ev = stats.event; stats = emptyStats(); if (ev && eventOver()) stats.event = ev; saveStats(); showToast('Đã đặt lại tiến độ & XP!', 'info'); render(); }
+    function resetProgress() { SoundFX.click(); if (!confirm('Xoá toàn bộ XP, rank và tiến độ của tài khoản này?')) return; const ev = stats.event, grants = stats.grants || {}; stats = emptyStats(); stats.grants = grants; if (ev && eventOver()) stats.event = ev; saveStats(); showToast('Đã đặt lại tiến độ & XP!', 'info'); render(); }
     function goHome() {
       SoundFX.click();
       if (state.view === 'quiz' && state.duel) return finishSession(); // thoát giữa trận: nộp điểm hiện có
@@ -1236,7 +1288,7 @@
     }
 
     window.addEventListener('keydown', (e) => {
-      if (state.view !== 'quiz' || e.ctrlKey || e.metaKey || e.altKey) return; // để Ctrl+C không chọn đáp án C
+      if (document.getElementById('keys-dialog').open || state.view !== 'quiz' || e.ctrlKey || e.metaKey || e.altKey) return; // để Ctrl+C không chọn đáp án C
       const q = state.questions[state.currentIndex];
       if (!q) return;
       const tag = document.activeElement?.tagName;
@@ -1445,11 +1497,17 @@
               <div class="flex flex-wrap gap-2">
                 <span class="px-3 py-1.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-black">⚡ ${stats.xp} XP</span>
                 <span class="px-3 py-1.5 rounded-full bg-orange-500/15 border border-orange-400/30 text-orange-300 text-xs font-black">🔥 Chuỗi ${stats.bestStreak}</span>
-                <span class="px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-black">🎯 ${doneAll}/${totalAll} câu (${pctAll}%)</span>
+                <span class="px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-black">🎯 ${doneAll}/${totalAll} câu</span>
+                <span class="px-3 py-1.5 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-xs font-black">🏅 ${stats.rp} RP</span>
               </div>
             </div>
-            <div class="mascot hidden sm:block w-40 h-40 shrink-0">${bunSVG(me)}</div>
+            <div class="flex flex-col items-center gap-3">
+              ${ring(pctAll)}
+              <div class="mascot hidden sm:block w-32 h-32 shrink-0">${bunSVG(me)}</div>
+            </div>
           </header>
+          <div class="shimmer" aria-hidden="true"></div>
+          <p class="deco glass-card rounded-2xl px-4 py-3 text-sm text-amber-100">💡 Mẹo hôm nay: ${tipToday()}</p>
 
           ${renderOnline()}
 
@@ -1495,6 +1553,11 @@
             <button onclick="startMode('weak')" class="px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 text-xs font-extrabold transition">
               ↺ Làm lại câu chưa thuộc (${stats.weakIds.filter(findQ).length})
             </button>
+          </section>
+
+          <section class="glass-card rounded-2xl p-4 flex flex-wrap items-center gap-2">
+            <h2 class="text-sm font-black text-white mr-2">Tuỳ chỉnh</h2>
+            ${Object.entries(BG_THEMES).map(([k, v]) => `<button data-bg-pick="${k}" onclick="setTheme('${k}')" class="px-3.5 py-2 rounded-xl text-xs font-bold border border-white/15 ${k === bgTheme ? 'btn-bun' : ''}">${v}</button>`).join('')}
           </section>
 
           ${answerKey}
@@ -2412,7 +2475,7 @@
 
     function renderMenu() {
 
-      const btn = (click, text, extra = 'bg-slate-800 hover:bg-slate-700') => `<button onclick="${click}" class="py-3 px-3 rounded-xl text-sm font-extrabold text-white ${extra}">${text}</button>`;
+      const btn = (click, text, extra = 'bg-slate-800 hover:bg-slate-700') => `<button onclick="${click}" class="menu-btn py-3 px-3 text-sm font-extrabold text-white ${extra}">${text}</button>`;
       return `<section class="grid grid-cols-2 sm:grid-cols-3 gap-2">
         ${chestReady() ? btn('openChest()', '🎁 Mở rương quà!', 'btn-bun animate-pop') : ''}
         ${EXAM_SHAPE[state.subject] ? btn(`startExam('${state.subject}')`, `📝 Thi thử ${EXAM_MINUTES} phút`) : ''}
@@ -2422,6 +2485,45 @@
         ${btn('openPlayer(currentUser)', '🪪 Hồ sơ của tôi')}
         ${isAdmin ? btn("editing=null;show('admin')", '🛠 Quản trị') : ''}
       </section>`;
+    }
+
+    // ===== Theme nền, tập trung, mẹo học, phím tắt =====
+    const BG_THEMES = { warm: 'Cam ấm', sky: 'Xanh trời', neon: 'Tím neon' };
+    const readPref = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    const writePref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+    let bgTheme = BG_THEMES[readPref('bb-bg')] ? readPref('bb-bg') : 'warm';
+    let focusOn = readPref('bb-focus') === '1';
+    function applyLook() {
+      document.body.dataset.bg = bgTheme;
+      document.body.classList.toggle('focus-mode', focusOn);
+      document.getElementById('fab-focus').setAttribute('aria-pressed', focusOn);
+      document.querySelectorAll('[data-bg-pick]').forEach(b => b.classList.toggle('btn-bun', b.dataset.bgPick === bgTheme));
+    }
+    function setTheme(t) { bgTheme = t; writePref('bb-bg', t); applyLook(); }
+    function cycleTheme() { const k = Object.keys(BG_THEMES); setTheme(k[(k.indexOf(bgTheme) + 1) % k.length]); showToast(`Theme: ${BG_THEMES[bgTheme]}`, 'success'); }
+    function toggleFocus() { focusOn = !focusOn; writePref('bb-focus', focusOn ? '1' : '0'); applyLook(); }
+    function showKeys() { const d = document.getElementById('keys-dialog'); if (!d.open) d.showModal(); }
+    const TIPS = [
+      'Che đáp án, tự nhớ lại trước rồi mới kiểm tra.',
+      'Ôn câu sai sau 1 ngày, rồi 3 ngày, rồi 7 ngày.',
+      'Học 25 phút, nghỉ 5 phút.',
+      'Giải thích lại bài cho bạn: chỗ nào ấp úng là chỗ cần ôn.',
+      'Trộn nhiều dạng câu trong một buổi để nhớ lâu hơn.',
+      'Đọc kĩ đề, gạch chân từ “không”, “sai”.',
+      'Ngủ đủ giấc trước ngày thi giúp trí nhớ tốt hơn.'
+    ];
+    const tipToday = () => TIPS[Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 864e5) % TIPS.length];
+    window.addEventListener('keydown', e => {
+      if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+      if (e.key === '?') showKeys();
+      else if (e.key.toLowerCase() === 'f') toggleFocus();
+      else if (e.key.toLowerCase() === 't') cycleTheme();
+    });
+    applyLook();
+
+    function ring(pct) {
+      return `<div class="shrink-0 w-16 h-16 rounded-full grid place-items-center" role="img" aria-label="Đã làm ${pct}%" style="background:conic-gradient(#fbbf24 ${pct}%, rgba(255,255,255,.12) 0)">
+        <span class="w-12 h-12 rounded-full grid place-items-center bg-slate-900 text-xs font-black text-white">${pct}%</span></div>`;
     }
 
     if (auth) auth.onAuthStateChanged(onUser);
