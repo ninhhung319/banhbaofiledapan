@@ -69,7 +69,7 @@
     button { position: relative; overflow: hidden; }
     .ripple { position: absolute; border-radius: 50%; background: rgba(255,255,255,0.35); pointer-events: none; }
     .btn-bun::after { content: ''; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%; transform: skewX(-20deg);
-      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent); animation: shine 3.5s ease-in-out infinite; }
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent); animation: shine 6s ease-in-out infinite; }
     @keyframes shine { 60%, 100% { left: 130%; } }
     section.glass-card, button.glass-card { transition: transform 0.2s, box-shadow 0.2s; }
     button.glass-card:hover { transform: translateY(-4px); box-shadow: 0 20px 40px -18px rgba(251,146,60,0.45); }
@@ -143,7 +143,7 @@
     .hp i { display:block; height:100%; background:linear-gradient(90deg,#f43f5e,#fbbf24); transition:width .5s; }
     .boss-face { width:9rem; margin:.5rem auto; animation:float 2.4s ease-in-out infinite; }
     .spot { background-image:radial-gradient(14rem circle at var(--mx,50%) var(--my,-50%), rgba(251,191,36,.16), transparent 60%), linear-gradient(160deg,rgba(52,45,88,.88),rgba(28,25,52,.9)) !important; }
-    header h1 span { background-size:200% 100%; background-image:linear-gradient(90deg,#fcd34d,#fb7185,#c084fc,#38bdf8,#fcd34d) !important; animation:hue 5s linear infinite; }
+    header h1 span { background-size:200% 100%; background-image:linear-gradient(90deg,#fcd34d,#fb7185,#c084fc,#38bdf8,#fcd34d) !important; animation:hue 12s linear infinite; }
     @keyframes hue { to { background-position:-200% 0; } }
 
     .flip { perspective:600px; border:0; background:none; }
@@ -163,7 +163,7 @@
     #boss.rage { box-shadow:0 0 50px -4px #f43f5e; background:radial-gradient(circle at 50% 0,#7f1d1d,#160f2b 70%); }
     #boss.rage .boss-face { filter:drop-shadow(0 0 24px #f43f5e); animation-duration:.9s; }
     #boss .hp i { background-size:200% 100%; background-image:linear-gradient(90deg,#f43f5e,#fbbf24,#f43f5e); animation:hue 2s linear infinite; }
-    .rain { background:repeating-linear-gradient(105deg,transparent 0 22px,rgba(125,211,252,.14) 22px 24px),linear-gradient(#0c1e3e,#0b0f24) !important; background-size:auto 200px,auto; animation:pour 1.2s linear infinite; }
+    .rain { background:repeating-linear-gradient(105deg,transparent 0 22px,rgba(125,211,252,.14) 22px 24px),linear-gradient(#0c1e3e,#0b0f24) !important; background-size:auto 200px,auto; animation:pour 2.4s linear infinite; }
     @keyframes pour { to { background-position:-52px 200px,0 0; } }
     #boss[data-mode="🗺️"] { background:linear-gradient(#0e7490,#082f49); }
     #boss[data-mode="🗺️"] button.block { animation:float 3s ease-in-out infinite; }
@@ -198,16 +198,50 @@
     .atk { position:fixed; inset:0; z-index:120; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.5rem; pointer-events:none; text-align:center; padding:1rem; background:radial-gradient(circle, rgba(10,5,20,.88), rgba(10,5,20,.55)); box-shadow:inset 0 0 120px 30px var(--c); font-weight:900; color:#fff; }
     .atk .me { width:9rem; position:relative; }
     .atk .shot { position:absolute; font-size:4.5rem; left:50%; top:30%; filter:drop-shadow(0 0 22px var(--c)); }
-    section.glass-card { animation:glow 6s ease-in-out infinite alternate; }
-    @keyframes glow { 33% { border-color:rgba(251,146,60,.55); } 66% { border-color:rgba(56,189,248,.55); } 100% { border-color:rgba(217,70,239,.55); } }
-    #app .h-full { transform-origin:left; animation:grow 1.1s ease-out; }
-    @keyframes grow { from { transform:scaleX(0); } }
-    .menu-btn:hover, .menu-btn:active { animation:jelly .5s; }
-    @keyframes jelly { 30% { scale:1.12 .9; } 60% { scale:.95 1.06; } }
-    .stop.now { animation:float 2s ease-in-out infinite; }
-    .deal { animation:deal .45s cubic-bezier(.2,1.5,.4,1) backwards; }
-    @keyframes deal { from { opacity:0; translate:60px 0; scale:.9; } }
-    body.focus-mode section.glass-card { animation:none; }
+    /* Glow nhẹ, chỉ 1 lần khi card xuất hiện — không infinite để tránh restart mỗi lần render */
+    section.glass-card { transition: border-color .6s ease, box-shadow .6s ease; }
+    section.glass-card.enter-glow { animation:glowOnce 1.2s ease-out both; }
+    @keyframes glowOnce {
+      0% { border-color: rgba(251,146,60,.55); box-shadow: 0 0 24px -8px rgba(251,146,60,.4); }
+      100% { border-color: rgba(255,255,255,.16); }
+    }
+    /* Chỉ thanh tiến độ mới grow — không áp vào mọi .h-full (SVG/badge bị lỗi lặp) */
+    .progress-fill { transform-origin: left center; animation: growBar 0.9s cubic-bezier(.2,.8,.2,1) both; }
+    @keyframes growBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+    .menu-btn { transition: transform .18s ease, box-shadow .18s ease; }
+    .menu-btn:hover { transform: translateY(-3px); }
+    .menu-btn:active { transform: translateY(0) scale(.97); }
+    .stop.now { animation: float 2s ease-in-out infinite; }
+    .deal { animation: deal .45s cubic-bezier(.2,1.5,.4,1) both; }
+    @keyframes deal { from { opacity:0; translate:60px 0; scale:.9; } to { opacity:1; translate:0; scale:1; } }
+    body.focus-mode section.glass-card { animation: none; }
+    /* Giảm hiệu ứng nền khi đang làm bài / focus */
+    body[data-mode]::after { animation: none; opacity: .35; }
+    @media (prefers-reduced-motion: reduce) {
+      .progress-fill, .deal, .enter, section.glass-card.enter-glow { animation: none !important; }
+    }
+
+    /* ===== Hiệu ứng mới (one-shot, không infinite) ===== */
+    @keyframes floatUp { 0% { transform: translate(-50%,0) scale(.8); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(-50%,-90px) scale(1.15); opacity: 0; } }
+    @keyframes shockwave { 0% { transform: translate(-50%,-50%) scale(.15); opacity: .75; } 100% { transform: translate(-50%,-50%) scale(3); opacity: 0; } }
+    @keyframes flashOk { 0% { background: rgba(52,211,153,.3); } 100% { background: transparent; } }
+    @keyframes flashBad { 0% { background: rgba(244,63,94,.3); } 100% { background: transparent; } }
+    @keyframes shakeSoft { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+    @keyframes stampIn { 0% { transform: translate(-50%,-50%) scale(2.4) rotate(-10deg); opacity: 0; } 55% { transform: translate(-50%,-50%) scale(.92) rotate(2deg); opacity: 1; } 100% { transform: translate(-50%,-50%) scale(1) rotate(0); opacity: 1; } }
+    .fx-float { position: fixed; z-index: 95; pointer-events: none; font-weight: 900; font-size: 1.4rem; text-shadow: 0 0 14px currentColor, 0 2px 0 rgba(0,0,0,.4); animation: floatUp 1.15s ease-out forwards; white-space: nowrap; }
+    .fx-wave { position: fixed; z-index: 94; pointer-events: none; width: 26px; height: 26px; border-radius: 50%; border: 3px solid; animation: shockwave .7s ease-out forwards; }
+    .fx-flash { position: fixed; inset: 0; z-index: 88; pointer-events: none; }
+    .fx-flash.ok { animation: flashOk .5s ease-out forwards; }
+    .fx-flash.bad { animation: flashBad .5s ease-out forwards; }
+    .fx-stamp { position: fixed; left: 50%; top: 40%; z-index: 96; pointer-events: none; font-size: clamp(1.6rem, 6vw, 2.6rem); font-weight: 900; letter-spacing: .03em; animation: stampIn .55s cubic-bezier(.2,1.5,.4,1) forwards; text-shadow: 0 4px 0 rgba(0,0,0,.35), 0 0 28px currentColor; }
+    body.fx-shake #app { animation: shakeSoft .38s ease-in-out; }
+    .option-btn.fx-hit-ok { box-shadow: 0 0 0 3px rgba(52,211,153,.75), 0 0 30px rgba(52,211,153,.4) !important; transform: translateY(-2px); }
+    .option-btn.fx-hit-bad { box-shadow: 0 0 0 3px rgba(244,63,94,.75), 0 0 30px rgba(244,63,94,.4) !important; animation: shakeSoft .38s ease-in-out; }
+    .quiz-progress-pulse { filter: drop-shadow(0 0 10px rgba(251,191,36,.85)); }
+    @media (prefers-reduced-motion: reduce) {
+      .fx-float, .fx-wave, .fx-flash, .fx-stamp, body.fx-shake #app, .option-btn.fx-hit-bad { animation: none !important; }
+    }
+
   </style>
 </head>
 <body class="text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500/40 selection:text-white">
@@ -437,7 +471,7 @@
     // Tài khoản cũ chưa chọn hệ hoặc skin sẽ dùng mặc định
     const elementOf = c => Object.hasOwn(ELEMENTS, c?.element) ? c.element : 'fire';
 
-    // Chiêu thức theo hệ + chống lạm dụng
+    // Chiêu thức theo hệ + Thức tỉnh (Awakening)
     const SKILLS = {
       fire:    { name: 'Hỏa Cầu',    emoji: '🔥', desc: 'Thiêu đốt điểm của đối thủ' },
       ice:     { name: 'Băng Phong', emoji: '❄️', desc: 'Đóng băng, trừ điểm đối thủ' },
@@ -446,20 +480,60 @@
       wind:    { name: 'Phong Nhẫn', emoji: '🌪️', desc: 'Lốc xoáy, trừ điểm đối thủ' },
       earth:   { name: 'Địa Chấn',   emoji: '🪨', desc: 'Rung chuyển, trừ điểm đối thủ' }
     };
-    const SKILL_LIMIT = 3;          // tối đa 3 chiêu / ngày
-    const SKILL_COOLDOWN_MS = 30 * 60 * 1000; // 30 phút giữa 2 chiêu
-    const SKILL_COST_XP = 15;       // tốn 15 XP mỗi lần
-    const SKILL_DAMAGE = 8;         // trừ 8 RP đối thủ
-    const SKILL_MIN_RP = 30;        // cần ít nhất 30 RP mới dùng được
-    const SKILL_TARGET_MIN_RP = 20; // không đánh người dưới 20 RP
+    // 3 chiêu thức tỉnh theo hệ — mỗi chiêu 2 lần đánh khi đang Awakening
+    const AWK_SKILLS = {
+      fire: [
+        { id: 'f1', name: 'Long Viêm',   emoji: '🔥', dmg: 12, desc: 'Ngọn lửa rồng thiêu đốt' },
+        { id: 'f2', name: 'Hỏa Tinh',   emoji: '☄️', dmg: 10, desc: 'Sao lửa lao xuống' },
+        { id: 'f3', name: 'Bộc Phá',    emoji: '💥', dmg: 14, desc: 'Nổ lớn, sát thương cao' }
+      ],
+      ice: [
+        { id: 'i1', name: 'Băng Long',  emoji: '🐉', dmg: 12, desc: 'Rồng băng đóng băng' },
+        { id: 'i2', name: 'Sương Giá',  emoji: '❄️', dmg: 10, desc: 'Sương lạnh tê liệt' },
+        { id: 'i3', name: 'Băng Phong', emoji: '🧊', dmg: 14, desc: 'Bão băng cắt xé' }
+      ],
+      thunder: [
+        { id: 't1', name: 'Lôi Long',   emoji: '⚡', dmg: 12, desc: 'Sét rồng giáng xuống' },
+        { id: 't2', name: 'Lôi Liên',   emoji: '✨', dmg: 10, desc: 'Chuỗi sét liên hoàn' },
+        { id: 't3', name: 'Thiên Lôi',  emoji: '🌩️', dmg: 14, desc: 'Sấm trời tối thượng' }
+      ],
+      water: [
+        { id: 'w1', name: 'Thủy Long',  emoji: '🌊', dmg: 12, desc: 'Sóng rồng cuốn trôi' },
+        { id: 'w2', name: 'Thủy Tiễn',  emoji: '💧', dmg: 10, desc: 'Mũi tên nước sắc' },
+        { id: 'w3', name: 'Hải Triều',  emoji: '🌀', dmg: 14, desc: 'Triều cường nhấn chìm' }
+      ],
+      wind: [
+        { id: 'v1', name: 'Phong Long', emoji: '🌪️', dmg: 12, desc: 'Lốc rồng xoáy' },
+        { id: 'v2', name: 'Phong Nhẫn', emoji: '🗡️', dmg: 10, desc: 'Lưỡi gió cắt nhanh' },
+        { id: 'v3', name: 'Bão Tố',    emoji: '💨', dmg: 14, desc: 'Bão tố hủy diệt' }
+      ],
+      earth: [
+        { id: 'e1', name: 'Địa Long',  emoji: '🪨', dmg: 12, desc: 'Rồng đất trỗi dậy' },
+        { id: 'e2', name: 'Nham Thạch', emoji: '⛰️', dmg: 10, desc: 'Đá núi đè bẹp' },
+        { id: 'e3', name: 'Địa Chấn',  emoji: '🌋', dmg: 14, desc: 'Động đất mạnh' }
+      ]
+    };
+    const SKILL_LIMIT = 3;          // chiêu thường: tối đa 3 / ngày
+    const SKILL_COOLDOWN_MS = 30 * 60 * 1000; // 30 phút giữa 2 chiêu thường
+    const SKILL_COST_XP = 15;
+    const SKILL_DAMAGE = 8;
+    const SKILL_MIN_RP = 30;
+    const SKILL_TARGET_MIN_RP = 20;
+    // Thức tỉnh
+    const AWK_COST_XP = 40;              // tốn XP để thức tỉnh
+    const AWK_MIN_RP = 50;               // cần tối thiểu RP
+    const AWK_USES_PER_SKILL = 2;        // mỗi chiêu 2 lần đánh
+    const AWK_RECOVER_MS = 2 * 60 * 60 * 1000; // hồi 2 giờ sau khi hết awk / tắt awk
+    const AWK_HIT_COST_XP = 8;           // mỗi phát đánh khi awk tốn ít XP hơn
 
     function skillState() {
-      const d = today();
+      const d = (typeof today === 'function' ? today() : new Date().toLocaleDateString('en-CA'));
       if (!stats.skill || stats.skill.day !== d) stats.skill = { day: d, used: 0, lastAt: 0, targets: {} };
       stats.skill.targets ??= {};
       return stats.skill;
     }
     function skillReady() {
+      if (isAwakened()) return { ok: false, reason: 'Đang Thức tỉnh — dùng 3 chiêu AWK bên dưới.' };
       const s = skillState();
       if ((stats.rp || 0) < SKILL_MIN_RP) return { ok: false, reason: `Cần ít nhất ${SKILL_MIN_RP} RP để mở chiêu.` };
       if ((stats.xp || 0) < SKILL_COST_XP) return { ok: false, reason: `Cần ${SKILL_COST_XP} XP để dùng chiêu.` };
@@ -469,6 +543,86 @@
         const m = Math.ceil(wait / 60000);
         return { ok: false, reason: `Hồi chiêu còn ~${m} phút.` };
       }
+      return { ok: true };
+    }
+
+    // ----- Thức tỉnh (Awakening) -----
+    function awkState() {
+      const x = (stats.extra ??= {});
+      x.awk ??= { active: false, startedAt: 0, lastEnd: 0, uses: {}, element: null };
+      x.awk.uses ??= {};
+      return x.awk;
+    }
+    function awkSkills() {
+      const el = elementOf(profile);
+      return AWK_SKILLS[el] || AWK_SKILLS.fire;
+    }
+    function isAwakened() {
+      const a = awkState();
+      if (!a.active) return false;
+      // Hết lượt cả 3 chiêu → tự tắt
+      const skills = awkSkills();
+      const left = skills.reduce((n, sk) => n + Math.max(0, AWK_USES_PER_SKILL - (a.uses[sk.id] || 0)), 0);
+      if (left <= 0) {
+        endAwakening(false);
+        return false;
+      }
+      return true;
+    }
+    function awkRecoverLeft() {
+      const a = awkState();
+      if (a.active) return 0;
+      return Math.max(0, AWK_RECOVER_MS - (Date.now() - (a.lastEnd || 0)));
+    }
+    function awkReady() {
+      if (isAwakened()) return { ok: false, reason: 'Đang trong trạng thái Thức tỉnh.' };
+      const wait = awkRecoverLeft();
+      if (wait > 0) {
+        const m = Math.ceil(wait / 60000);
+        return { ok: false, reason: `Hồi Thức tỉnh còn ~${m} phút (2 giờ/lần).` };
+      }
+      if ((stats.rp || 0) < AWK_MIN_RP) return { ok: false, reason: `Cần ít nhất ${AWK_MIN_RP} RP để Thức tỉnh.` };
+      if ((stats.xp || 0) < AWK_COST_XP) return { ok: false, reason: `Cần ${AWK_COST_XP} XP để Thức tỉnh.` };
+      return { ok: true };
+    }
+    function startAwakening() {
+      SoundFX.click();
+      const ready = awkReady();
+      if (!ready.ok) return showToast(ready.reason, 'amber');
+      if (!confirm(`Thức tỉnh hệ ${ELEMENTS[elementOf(profile)].label}?\n• Tốn ${AWK_COST_XP} XP\n• Mở 3 chiêu, mỗi chiêu ${AWK_USES_PER_SKILL} lần đánh\n• Đánh liên tục (không chờ 30 phút, không giới hạn 1 người/ngày)\n• Hết lượt hoặc tắt → hồi 2 giờ`)) return;
+      const a = awkState();
+      stats.xp = Math.max(0, (stats.xp || 0) - AWK_COST_XP);
+      a.active = true;
+      a.startedAt = Date.now();
+      a.element = elementOf(profile);
+      a.uses = {};
+      awkSkills().forEach(sk => { a.uses[sk.id] = 0; });
+      saveStats();
+      SoundFX.finish();
+      if (!calm()) {
+        ribbonBurst?.(20);
+        stamp?.('THỨC TỈNH!', ELEMENTS[elementOf(profile)].line || '#fbbf24');
+        sparkRing?.(innerWidth / 2, innerHeight * 0.4, ELEMENTS[elementOf(profile)].line || '#fbbf24', 20);
+      }
+      showToast(`✨ Thức tỉnh ${ELEMENTS[elementOf(profile)].label}! 3 chiêu × ${AWK_USES_PER_SKILL} lần — đánh liên tục.`, 'success');
+      if (state.view === 'player' || state.view === 'home') render();
+    }
+    function endAwakening(manual = true) {
+      const a = awkState();
+      if (!a.active) return;
+      a.active = false;
+      a.lastEnd = Date.now();
+      saveStats();
+      if (manual) showToast('Đã tắt Thức tỉnh. Hồi 2 giờ mới mở lại.', 'info');
+    }
+    function awkSkillLeft(skillId) {
+      const a = awkState();
+      return Math.max(0, AWK_USES_PER_SKILL - (a.uses[skillId] || 0));
+    }
+    function awkCastReady(skillId) {
+      if (!isAwakened()) return { ok: false, reason: 'Chưa Thức tỉnh.' };
+      if (awkSkillLeft(skillId) <= 0) return { ok: false, reason: 'Chiêu này đã hết 2 lần đánh.' };
+      if ((stats.xp || 0) < AWK_HIT_COST_XP) return { ok: false, reason: `Cần ${AWK_HIT_COST_XP} XP mỗi phát.` };
       return { ok: true };
     }
 
@@ -489,8 +643,15 @@
     const RP_PER_CORRECT = 1;  // điểm cho mỗi câu đúng (máy chấm)
     const RP_DAILY_CAP = 1200;  // tối đa mỗi ngày, gồm cả thưởng nhiệm vụ
     // Mở không giới hạn RP (lượt + trần ngày) đến hết ngày này — trùng sự kiện QBV
-    const FREE_UNTIL = '2026-12-30';
-    const freeNow = () => today() <= FREE_UNTIL;
+    const FREE_UNTIL = '2026-12-30'; // hết ngày này mới bắt đầu giới hạn lại
+    const freeNow = () => {
+      try {
+        const d = (typeof today === 'function')
+          ? today()
+          : new Date().toLocaleDateString('en-CA');
+        return String(d) <= FREE_UNTIL;
+      } catch (e) { return true; } // lỗi ngày → ưu tiên mở
+    };
     const RP_MIN_ACCURACY = 0.5;
     const RP_MIN_QUESTIONS = 3;
     const RP_EXHAUST_AFTER = 2; // sau 2 lần làm cùng phần trong ngày → hết lượt
@@ -570,7 +731,7 @@
                 <h2 class="text-xl font-black" style="color:${r.color}">${r.full}</h2>
                 <span class="text-sm font-black text-white">${stats.rp} RP</span>
               </div>
-              <div class="h-2.5 rounded-full bg-black/40 overflow-hidden"><div class="h-full" style="width:${r.pct}%;background:${r.color}"></div></div>
+              <div class="h-2.5 rounded-full bg-black/40 overflow-hidden"><div class="progress-fill h-full" style="width:${r.pct}%;background:${r.color}"></div></div>
               <p class="text-xs text-slate-400">${r.next ? `Còn ${r.next.min - stats.rp} RP để lên ${r.next.name}` : 'Bạn đang ở bậc cao nhất'}</p>
             </div>
           </div>
@@ -648,13 +809,13 @@
       const notes = [];
       if (graded.length >= RP_MIN_QUESTIONS && !state.duel) stats.chestReady = today();
       if (state.duel) notes.push('Đấu 1-1 không tính RP');
-      else if (state.custom || state.mode === 'weak') notes.push('Bài ôn lại câu sai không tính RP');
-      else if (graded.length < RP_MIN_QUESTIONS) notes.push(`Cần ít nhất ${RP_MIN_QUESTIONS} câu máy chấm mới có RP`);
-      else if (acc < RP_MIN_ACCURACY) notes.push(`Đúng dưới ${RP_MIN_ACCURACY * 100}% nên chưa có RP`);
+      else if (!freeNow() && (state.custom || state.mode === 'weak')) notes.push('Bài ôn lại câu sai không tính RP');
+      else if (graded.length < (freeNow() ? 1 : RP_MIN_QUESTIONS)) notes.push(`Cần ít nhất ${freeNow() ? 1 : RP_MIN_QUESTIONS} câu máy chấm mới có RP`);
+      else if (!freeNow() && acc < RP_MIN_ACCURACY) notes.push(`Đúng dưới ${RP_MIN_ACCURACY * 100}% nên chưa có RP`);
       else {
         const key = `${state.subject}:${state.mode}`;
         const times = freeNow() ? 0 : (d.plays[key] || 0);
-        if (freeNow()) notes.push('Đang mở giới hạn: làm lại vẫn nhận đủ RP');
+        if (freeNow()) notes.push('🎉 Sự kiện: không giới hạn RP đến hết ' + FREE_UNTIL);
         const accuracyBonus = acc === 1 ? 1.5 : acc >= 0.8 ? 1.25 : 1;
         if (times >= RP_EXHAUST_AFTER) {
           // Hết lượt: chỉ còn 1 RP cho đến khi làm đủ phần khác
@@ -748,19 +909,121 @@
       return el;
     }
     function play(el, frames, ms) { el.animate(frames, { duration: ms, easing: 'ease-out', fill: 'forwards' }).onfinish = () => el.remove(); }
+    function spawnFloat(x, y, text, color = '#fbbf24') {
+      const el = document.createElement('div');
+      el.className = 'fx-float';
+      el.style.left = x + 'px';
+      el.style.top = y + 'px';
+      el.style.color = color;
+      el.textContent = text;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 1200);
+    }
+    function spawnWave(x, y, color) {
+      const el = document.createElement('div');
+      el.className = 'fx-wave';
+      el.style.left = x + 'px';
+      el.style.top = y + 'px';
+      el.style.borderColor = color;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 750);
+    }
+    function screenFlash(ok) {
+      const el = document.createElement('div');
+      el.className = 'fx-flash ' + (ok ? 'ok' : 'bad');
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 520);
+    }
+    function screenShake() {
+      document.body.classList.add('fx-shake');
+      setTimeout(() => document.body.classList.remove('fx-shake'), 400);
+    }
+    function stamp(text, color) {
+      const el = document.createElement('div');
+      el.className = 'fx-stamp';
+      el.style.color = color;
+      el.textContent = text;
+      document.body.appendChild(el);
+      setTimeout(() => {
+        try {
+          el.animate([{ opacity: 1 }, { opacity: 0, transform: 'translate(-50%,-65%) scale(1.08)' }], { duration: 420, fill: 'forwards' })
+            .onfinish = () => el.remove();
+        } catch (e) { el.remove(); }
+      }, 750);
+    }
+    function sparkRing(x, y, color, n = 12) {
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        const d = 36 + Math.random() * 70;
+        play(temp(`left:${x}px;top:${y}px;width:7px;height:7px;border-radius:50%;background:${color};box-shadow:0 0 10px ${color}`),
+          [{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
+           { transform: `translate(${Math.cos(a) * d - 3}px,${Math.sin(a) * d - 3}px) scale(0)`, opacity: 0 }],
+          500 + Math.random() * 280);
+      }
+    }
+    function ribbonBurst(count = 24) {
+      if (calm()) return;
+      const colors = ['#fbbf24', '#fb7185', '#38bdf8', '#a78bfa', '#34d399', '#f97316'];
+      for (let i = 0; i < count; i++) {
+        const c = document.createElement('div');
+        const w = 7 + Math.random() * 11;
+        c.style.cssText = `position:fixed;top:-24px;left:${Math.random() * 100}vw;width:${w}px;height:${w * 2.4}px;z-index:92;pointer-events:none;border-radius:2px;background:${colors[i % colors.length]}`;
+        document.body.appendChild(c);
+        c.animate(
+          [{ transform: 'translateY(0) rotate(0deg)', opacity: 1 },
+           { transform: `translateY(110vh) rotate(${400 + Math.random() * 600}deg)`, opacity: 0.65 }],
+          { duration: 1700 + Math.random() * 1500, easing: 'cubic-bezier(.25,.7,.3,1)', delay: Math.random() * 180 }
+        ).onfinish = () => c.remove();
+      }
+    }
     function fxAnswer(ok) {
       if (calm() || !settings.instantFeedback) return;
-      play(temp(`inset:0;box-shadow:inset 0 0 120px 20px ${ok ? '#34d399' : '#f43f5e'}`), [{ opacity: 0.8 }, { opacity: 0 }], 600);
-      const icons = ok ? [ELEMENTS[elementOf(profile)].icon, '✨', '⭐'] : ['💨'];
-      for (let i = 0; i < (ok ? 16 : 5); i++) {
-        const a = Math.random() * Math.PI * 2, d = 50 + Math.random() * 110;
-        play(temp(`left:${lastTap.x}px;top:${lastTap.y}px;font-size:${14 + Math.random() * 14}px`, icons[i % icons.length]),
-          [{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) scale(0.3)`, opacity: 0 }], 800);
+      const x = lastTap.x, y = lastTap.y;
+      screenFlash(ok);
+      spawnWave(x, y, ok ? '#34d399' : '#f43f5e');
+      sparkRing(x, y, ok ? '#6ee7b7' : '#fb7185', ok ? 14 : 8);
+      if (ok) {
+        spawnFloat(x, y - 8, '+XP', '#fbbf24');
+        const icons = [ELEMENTS[elementOf(profile)]?.icon || '✨', '✨', '⭐', '💫'];
+        for (let i = 0; i < 12; i++) {
+          const a = Math.random() * Math.PI * 2, d = 40 + Math.random() * 95;
+          play(temp(`left:${x}px;top:${y}px;font-size:${13 + Math.random() * 15}px`, icons[i % icons.length]),
+            [{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
+             { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) scale(0.2)`, opacity: 0 }], 720);
+        }
+      } else {
+        screenShake();
+        spawnFloat(x, y - 8, 'Sai rồi', '#fb7185');
+        for (let i = 0; i < 5; i++) {
+          const a = Math.random() * Math.PI * 2, d = 28 + Math.random() * 55;
+          play(temp(`left:${x}px;top:${y}px;font-size:15px`, '💨'),
+            [{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
+             { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) scale(0.2)`, opacity: 0 }], 620);
+        }
       }
       const streak = ok ? state.streak + 1 : 0;
-      if (streak >= 3) play(temp('left:50%;top:22%;font:900 40px sans-serif;color:#fbbf24;text-shadow:0 0 24px #f97316;white-space:nowrap', `🔥 COMBO x${streak}`),
-        [{ transform: 'translateX(-50%) scale(0.4)', opacity: 0 }, { transform: 'translateX(-50%) scale(1.15)', opacity: 1, offset: 0.3 }, { transform: 'translateX(-50%) translateY(-30px) scale(1)', opacity: 0 }], 1100);
+      if (streak >= 5) {
+        stamp(`COMBO x${streak}`, '#fbbf24');
+        sparkRing(innerWidth / 2, innerHeight * 0.38, '#fbbf24', 16);
+      } else if (streak >= 3) {
+        play(temp('left:50%;top:20%;font:900 34px sans-serif;color:#fbbf24;text-shadow:0 0 22px #f97316;white-space:nowrap;z-index:96', `🔥 COMBO x${streak}`),
+          [{ transform: 'translateX(-50%) scale(0.4)', opacity: 0 },
+           { transform: 'translateX(-50%) scale(1.1)', opacity: 1, offset: 0.28 },
+           { transform: 'translateX(-50%) translateY(-26px) scale(1)', opacity: 0 }], 1050);
+      }
+      const bar = document.querySelector('#app .progress-fill');
+      if (bar) {
+        bar.classList.add('quiz-progress-pulse');
+        setTimeout(() => bar.classList.remove('quiz-progress-pulse'), 420);
+      }
     }
+    function fxSessionEnd(acc) {
+      if (calm()) return;
+      if (acc >= 80) { ribbonBurst(34); stamp('XUẤT SẮC!', '#fbbf24'); }
+      else if (acc >= 50) { ribbonBurst(16); stamp('CỐ GẮNG TỐT!', '#38bdf8'); }
+      else { stamp('ÔN LẠI NHÉ', '#a78bfa'); }
+    }
+
     function fxRankUp(rp) {
       confetti();
       if (calm()) return;
@@ -834,7 +1097,7 @@
               <span class="text-white">🎁 Nhiệm vụ hôm nay: đúng ${DAILY_GOAL} câu (+${DAILY_REWARD} RP)</span>
               <span class="text-emerald-300">${done >= DAILY_GOAL ? 'Đã nhận ✓' : `${done}/${DAILY_GOAL}`}</span>
             </div>
-            <div class="h-2 rounded-full bg-black/40 overflow-hidden"><div class="h-full bg-emerald-400" style="width:${Math.min(100, done / DAILY_GOAL * 100)}%"></div></div>
+            <div class="h-2 rounded-full bg-black/40 overflow-hidden"><div class="progress-fill h-full bg-emerald-400" style="width:${Math.min(100, done / DAILY_GOAL * 100)}%"></div></div>
             <p class="text-xs text-slate-400">📅 Chuỗi ngày học: ${days}</p>
           </div>
           ${badgeGrid(badges)}
@@ -1219,7 +1482,14 @@
       } else {
         if (ok) SoundFX.correct(); else SoundFX.wrong();
       }
+      const hitIdx = idx, hitOk = ok, hitQ = q;
       render();
+      requestAnimationFrame(() => {
+        document.querySelectorAll('#app .option-btn').forEach((btn, i) => {
+          if (i === hitIdx) btn.classList.add(hitOk ? 'fx-hit-ok' : 'fx-hit-bad');
+          else if (!hitOk && isRight(hitQ, i)) btn.classList.add('fx-hit-ok');
+        });
+      });
       autoNext();
     }
 
@@ -1694,7 +1964,7 @@
                       <h2 class="text-lg font-bold text-white group-hover:text-indigo-300 transition">${u.title}</h2>
                       <p class="text-sm text-slate-400">${u.desc}</p>
                       <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-2">
-                        <div class="h-full bg-gradient-to-r ${isChem ? 'from-sky-400 to-indigo-500' : 'from-amber-400 to-rose-500'}" style="width:${pct}%"></div>
+                        <div class="progress-fill h-full bg-gradient-to-r ${isChem ? 'from-sky-400 to-indigo-500' : 'from-amber-400 to-rose-500'}" style="width:${pct}%"></div>
                       </div>
                     </div>
                     <span class="text-2xl font-black px-3 py-1 rounded-xl border ${isChem ? 'text-sky-300 bg-sky-500/10 border-sky-400/20' : 'text-amber-300 bg-amber-500/10 border-amber-400/20'}">${u.count}</span>
@@ -1739,7 +2009,7 @@
           </div>
 
           <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
-            <div class="h-full bg-gradient-to-r from-sky-400 via-indigo-500 to-amber-400 transition-all duration-300" style="width:${pct}%"></div>
+            <div class="progress-fill h-full bg-gradient-to-r from-sky-400 via-indigo-500 to-amber-400 transition-all duration-300" style="width:${pct}%"></div>
           </div>
 
           ${renderQuestionNav()}
@@ -1982,6 +2252,10 @@
       awardRP();
       if (state.duel) return submitDuel();
       SoundFX.finish();
+      const graded = state.questions.filter(q => q.type !== 'essay');
+      const okN = graded.filter(q => state.answers[q.id]?.isCorrect).length;
+      const acc = graded.length ? Math.round(okN / graded.length * 100) : 0;
+      fxSessionEnd(acc);
       render();
     }
 
@@ -2523,10 +2797,27 @@
         if (lost > 0) showToast(`Bạn bị chiêu thức! Mất ${lost} RP.`, 'error');
       } catch (e) { /* rules chưa mở thì bỏ qua */ }
     }
+    async function sendHit({ targetId, targetName, element, skillName, damage, skillId }) {
+      await db.collection('hits').add({
+        from: currentUser,
+        fromName: profile.name,
+        element,
+        skill: skillName,
+        skillId: skillId || '',
+        to: targetId,
+        toName: targetName,
+        damage,
+        at: Date.now(),
+        day: today(),
+        applied: false,
+        awk: !!isAwakened()
+      });
+    }
     async function castSkill(targetId, targetName, targetRp) {
       SoundFX.click();
       if (!currentUser) return;
       if (targetId === currentUser) return showToast('Không thể đánh chính mình.', 'amber');
+      if (isAwakened()) return showToast('Đang Thức tỉnh — chọn 1 trong 3 chiêu AWK bên dưới.', 'amber');
       const ready = skillReady();
       if (!ready.ok) return showToast(ready.reason, 'amber');
       if ((Number(targetRp) || 0) < SKILL_TARGET_MIN_RP) return showToast(`Đối thủ dưới ${SKILL_TARGET_MIN_RP} RP, không đánh được.`, 'amber');
@@ -2538,18 +2829,7 @@
       if (!confirm(`Dùng ${skill.emoji} ${skill.name}?\n- Tốn ${SKILL_COST_XP} XP\n- Trừ ${SKILL_DAMAGE} RP của ${targetName}\n- Còn ${SKILL_LIMIT - s.used} lượt hôm nay`)) return;
 
       try {
-        await db.collection('hits').add({
-          from: currentUser,
-          fromName: profile.name,
-          element: el,
-          skill: skill.name,
-          to: targetId,
-          toName: targetName,
-          damage: SKILL_DAMAGE,
-          at: Date.now(),
-          day: today(),
-          applied: false
-        });
+        await sendHit({ targetId, targetName, element: el, skillName: skill.name, damage: SKILL_DAMAGE });
         stats.xp = Math.max(0, (stats.xp || 0) - SKILL_COST_XP);
         s.used += 1;
         s.lastAt = Date.now();
@@ -2563,17 +2843,93 @@
         showToast('Không gửi được chiêu. Kiểm tra mạng / Firestore Rules (collection hits).', 'error');
       }
     }
+    async function castAwkSkill(skillId, targetId, targetName, targetRp) {
+      SoundFX.click();
+      if (!currentUser) return;
+      if (targetId === currentUser) return showToast('Không thể đánh chính mình.', 'amber');
+      if ((Number(targetRp) || 0) < SKILL_TARGET_MIN_RP) return showToast(`Đối thủ dưới ${SKILL_TARGET_MIN_RP} RP, không đánh được.`, 'amber');
+      const ready = awkCastReady(skillId);
+      if (!ready.ok) return showToast(ready.reason, 'amber');
+      const sk = awkSkills().find(x => x.id === skillId);
+      if (!sk) return showToast('Không tìm thấy chiêu.', 'error');
+      const left = awkSkillLeft(skillId);
+      if (!confirm(`${sk.emoji} ${sk.name}?\n- Trừ ${sk.dmg} RP của ${targetName}\n- Tốn ${AWK_HIT_COST_XP} XP\n- Còn ${left}/${AWK_USES_PER_SKILL} lần chiêu này\n- Thức tỉnh: đánh liên tục, không giới hạn 1 người/ngày`)) return;
+      try {
+        await sendHit({ targetId, targetName, element: elementOf(profile), skillName: sk.name, damage: sk.dmg, skillId: sk.id });
+        const a = awkState();
+        a.uses[skillId] = (a.uses[skillId] || 0) + 1;
+        stats.xp = Math.max(0, (stats.xp || 0) - AWK_HIT_COST_XP);
+        saveStats();
+        SoundFX.finish();
+        castScene(sk.emoji, sk.name, targetName);
+        const remain = awkSkillLeft(skillId);
+        showToast(`${sk.emoji} ${sk.name} → ${targetName} (-${sk.dmg} RP) • Còn ${remain} lần`, 'success');
+        if (!isAwakened()) showToast('Đã hết lượt Thức tỉnh. Hồi 2 giờ mới mở lại.', 'amber');
+        if (state.view === 'player') render();
+      } catch (e) {
+        showToast('Không gửi được chiêu AWK. Kiểm tra mạng / Firestore Rules.', 'error');
+      }
+    }
+    function renderAwkPanel(forSelf, targetId, targetName, targetRp) {
+      const el = elementOf(profile);
+      const skills = awkSkills();
+      const a = awkState();
+      const awakened = isAwakened();
+      const ready = awkReady();
+      const wait = awkRecoverLeft();
+      const waitMin = Math.ceil(wait / 60000);
+      if (forSelf) {
+        return `<section class="glass-card rounded-2xl p-5 space-y-3" style="${awakened ? 'border-color:#fbbf24;box-shadow:0 0 28px -6px #fbbf24' : ''}">
+          <h3 class="font-black text-white flex items-center gap-2">✨ Thức tỉnh hệ ${ELEMENTS[el].label}</h3>
+          <p class="text-sm text-slate-300">Khi thức tỉnh: <b>3 chiêu</b>, mỗi chiêu <b>${AWK_USES_PER_SKILL} lần đánh</b>, đánh liên tục (không chờ 30 phút, không giới hạn 1 người/ngày). Hết lượt → hồi <b>2 giờ</b>.</p>
+          ${awakened
+            ? `<div class="space-y-2">${skills.map(sk => {
+                const left = awkSkillLeft(sk.id);
+                return `<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/30 border border-white/10">
+                  <span class="text-sm font-bold">${sk.emoji} ${sk.name} <span class="text-xs text-slate-400">-${sk.dmg} RP</span></span>
+                  <span class="text-xs font-black ${left ? 'text-amber-300' : 'text-slate-500'}">${left}/${AWK_USES_PER_SKILL}</span>
+                </div>`;
+              }).join('')}
+              <button type="button" onclick="endAwakening(true)" class="w-full py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 font-bold text-sm">Tắt Thức tỉnh sớm</button>
+              <p class="text-xs text-emerald-400">Đang AWK — mở hồ sơ người khác để đánh liên tục.</p></div>`
+            : `<button type="button" onclick="startAwakening()" class="w-full py-3 rounded-xl font-extrabold ${ready.ok ? 'btn-bun' : 'bg-slate-700 text-slate-400'}" ${ready.ok ? '' : 'disabled'}>
+                ${ready.ok ? `✨ Thức tỉnh (−${AWK_COST_XP} XP)` : (wait > 0 ? `⏳ Hồi còn ~${waitMin} phút` : ready.reason)}
+              </button>
+              <p class="text-xs text-slate-400">Cần ≥${AWK_MIN_RP} RP • Hồi 2 giờ/lần • Mỗi phát đánh tốn ${AWK_HIT_COST_XP} XP</p>`}
+        </section>`;
+      }
+      // Panel tấn công trên hồ sơ người khác
+      if (!awakened) {
+        return ''; // chiêu thường ở panel bên dưới
+      }
+      return `<section class="glass-card rounded-2xl p-5 space-y-3" style="border-color:#fbbf24;box-shadow:0 0 28px -6px #fbbf24">
+        <h3 class="font-black text-amber-300">✨ Thức tỉnh — đánh liên tục</h3>
+        <p class="text-xs text-slate-400">Mỗi chiêu còn ${AWK_USES_PER_SKILL} lần tối đa • Không giới hạn 1 người/ngày</p>
+        <div class="grid gap-2">${skills.map(sk => {
+          const left = awkSkillLeft(sk.id);
+          const ok = left > 0 && (stats.xp || 0) >= AWK_HIT_COST_XP;
+          return `<button type="button" onclick="castAwkSkill('${sk.id}', '${esc(targetId)}', '${esc(targetName || 'Đối thủ')}', ${Number(targetRp) || 0})"
+            class="w-full text-left px-4 py-3 rounded-xl font-bold ${ok ? 'btn-bun' : 'bg-slate-700 text-slate-400'}" ${ok ? '' : 'disabled'}>
+            <span class="text-lg">${sk.emoji}</span> ${sk.name}
+            <span class="block text-xs font-semibold opacity-90">-${sk.dmg} RP • Còn ${left}/${AWK_USES_PER_SKILL} • ${sk.desc}</span>
+          </button>`;
+        }).join('')}</div>
+      </section>`;
+    }
     function renderSkillPanel(p, id) {
-      if (id === currentUser) {
+      const isMe = id === currentUser;
+      const awkHtml = renderAwkPanel(isMe, id, p.name, p.rp);
+      if (isMe) {
         const s = skillState();
         const el = elementOf(profile);
         const skill = SKILLS[el] || SKILLS.fire;
         const ready = skillReady();
-        return `<section class="glass-card rounded-2xl p-5 space-y-2">
-          <h3 class="font-black text-white">${skill.emoji} Chiêu thức của bạn</h3>
+        return `${awkHtml}
+        <section class="glass-card rounded-2xl p-5 space-y-2">
+          <h3 class="font-black text-white">${skill.emoji} Chiêu thường</h3>
           <p class="text-sm text-slate-300"><b>${skill.name}</b> — ${skill.desc}</p>
           <p class="text-xs text-slate-400">Lượt hôm nay: ${s.used}/${SKILL_LIMIT} • Tốn ${SKILL_COST_XP} XP • Trừ ${SKILL_DAMAGE} RP</p>
-          <p class="text-xs ${ready.ok ? 'text-emerald-400' : 'text-amber-300'}">${ready.ok ? 'Sẵn sàng dùng trên hồ sơ người khác.' : ready.reason}</p>
+          <p class="text-xs ${ready.ok ? 'text-emerald-400' : 'text-amber-300'}">${isAwakened() ? 'Đang AWK — dùng chiêu thức tỉnh.' : (ready.ok ? 'Sẵn sàng dùng trên hồ sơ người khác.' : ready.reason)}</p>
         </section>`;
       }
       const el = elementOf(profile);
@@ -2581,15 +2937,19 @@
       const ready = skillReady();
       const s = skillState();
       const already = s.targets[id] === today();
-      return `<section class="glass-card rounded-2xl p-5 space-y-3">
-        <h3 class="font-black text-white">${skill.emoji} Tấn công bằng chiêu thức</h3>
-        <p class="text-sm text-slate-300">Dùng <b>${skill.name}</b> trừ ${SKILL_DAMAGE} RP của ${esc(p.name || 'đối thủ')}.</p>
-        <p class="text-xs text-slate-400">Giới hạn: ${SKILL_LIMIT}/ngày • Hồi 30 phút • 1 lần/người/ngày • Tốn ${SKILL_COST_XP} XP</p>
+      const normalBtn = isAwakened() ? '' : `
         <button type="button" onclick="castSkill('${esc(id)}', '${esc(p.name || 'Đối thủ')}', ${Number(p.rp) || 0})"
           class="w-full py-3 rounded-xl font-extrabold ${ready.ok && !already ? 'btn-bun' : 'bg-slate-700 text-slate-400'}"
           ${!ready.ok || already ? 'disabled' : ''}>
           ${already ? 'Đã đánh hôm nay' : (ready.ok ? `${skill.emoji} Thi triển ${skill.name}` : 'Chưa dùng được')}
         </button>
+        <p class="text-xs text-slate-400">Chiêu thường: ${SKILL_LIMIT}/ngày • Hồi 30 phút • 1 lần/người/ngày</p>`;
+      return `${awkHtml}
+      <section class="glass-card rounded-2xl p-5 space-y-3">
+        <h3 class="font-black text-white">${skill.emoji} ${isAwakened() ? 'Chiêu thường (tạm khóa khi AWK)' : 'Tấn công bằng chiêu thức'}</h3>
+        ${isAwakened() ? '<p class="text-sm text-amber-200">Đang Thức tỉnh — dùng 3 chiêu AWK ở trên để đánh liên tục.</p>' : `
+        <p class="text-sm text-slate-300">Dùng <b>${skill.name}</b> trừ ${SKILL_DAMAGE} RP của ${esc(p.name || 'đối thủ')}.</p>
+        ${normalBtn}`}
       </section>`;
     }
 
@@ -2793,9 +3153,9 @@
       bit(e.clientX, e.clientY, '✦', '#fde68a', Math.random() * 30 - 15, 26, 600, 11);
     }, { passive: true });
     setInterval(() => {
-      if (!wow() || document.hidden || state.view === 'quiz') return;
+      if (!wow() || document.hidden || state.view === 'quiz' || state.view === 'results') return;
       bit(innerWidth * (.3 + Math.random() * .7), Math.random() * innerHeight * .3, '★', '#bae6fd', -220, 140, 1200, 14);
-    }, 3500);
+    }, 12000);
 
     // ===== Đấu boss (chơi vui, không tính XP/RP) =====
     let boss = null;
@@ -2985,10 +3345,10 @@
       const r = d.getBoundingClientRect();
       const icon = { '🗺️': '🫧', '🥟': '💖', '🃏': '✨', '🌧️': '💧' }[d.dataset.mode] || '🔥';
       bit(r.left + Math.random() * r.width, r.bottom - 10, icon, '#fbbf24', Math.random() * 40 - 20, -r.height * .7, 2200, 13, d);
-    }, 280);
+    }, 900);
 
     // Đom đóm nền
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 8; i++) {
       const f = document.createElement('i'); f.className = 'fly';
       f.style.cssText = `left:${Math.random() * 100}vw;top:${Math.random() * 100}vh;animation-delay:-${Math.random() * 9}s`;
       document.body.appendChild(f);
@@ -2997,24 +3357,32 @@
     document.addEventListener('pointerdown', e => {
       const btn = e.target.closest('button');
       if (!btn || btn.disabled || !wow()) return;
+      lastTap = { x: e.clientX, y: e.clientY };
       const host = btn.closest('dialog') || document.body;
       const ring = temp(`left:${e.clientX}px;top:${e.clientY}px;width:20px;height:20px;border-radius:50%;border:3px solid #fbbf24`);
       host.appendChild(ring);
       play(ring, [{ transform: 'translate(-50%,-50%) scale(.5)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(5)', opacity: 0 }], 500);
+      for (let i = 0; i < 5; i++) {
+        const a = Math.random() * Math.PI * 2, d = 16 + Math.random() * 34;
+        play(temp(`left:${e.clientX}px;top:${e.clientY}px;width:5px;height:5px;border-radius:50%;background:#fde68a;box-shadow:0 0 8px #fbbf24`),
+          [{ transform: 'translate(-50%,-50%)', opacity: 1 },
+           { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px)`, opacity: 0 }], 380);
+      }
     });
     // Hiệu ứng sau mỗi lần vẽ màn hình
     let seenView = '', seenScore = {};
     let dealt = '';
     function moreFx() {
       watchHits();
-      const dealKey = state.view + ':' + (state.view === 'quiz' ? state.currentIndex : '');
-      if (dealKey !== dealt && wow()) {
-        document.querySelectorAll('#app .option-btn, #app .menu-btn, #app details, #app section > button').forEach((el, i) => {
-          el.style.animationDelay = Math.min(i * 60, 700) + 'ms'; el.classList.add('deal');
+      // Chỉ animate khi đổi màn / đổi câu — tránh lặp khi render lại cùng chỗ (online, BXH, feedback…)
+      const dealKey = state.view + ':' + (state.view === 'quiz' ? state.currentIndex + ':' + !!state.locked : state.view);
+      const isNewDeal = dealKey !== dealt;
+      if (isNewDeal && wow() && !state.locked) {
+        document.querySelectorAll('#app .option-btn, #app .menu-btn, #app details').forEach((el, i) => {
+          el.style.animationDelay = Math.min(i * 50, 500) + 'ms';
+          el.classList.add('deal');
           el.addEventListener('animationend', () => { el.classList.remove('deal'); el.style.animationDelay = ''; }, { once: true });
         });
-        const icon = { players: '👥', player: '🪪', wrong: '📕', profile: '🎨', duel: '🥊', admin: '🛠️' }[state.view];
-        if (icon) for (let i = 0; i < 14; i++) bit(Math.random() * innerWidth, innerHeight, icon, '#fff', Math.random() * 60 - 30, -innerHeight * (.3 + Math.random() * .6), 1800, 24);
       }
       dealt = dealKey;
       const MODES = { mcq: ['🎯 Trắc nghiệm', '#38bdf8'], tf: ['⚖️ Đúng hay Sai', '#34d399'], short: ['✍️ Trả lời ngắn', '#fbbf24'], essay: ['🃏 Ghi nhớ', '#c084fc'],
@@ -3022,27 +3390,38 @@
       const mode = state.view === 'duel' ? MODES.duel : state.view === 'quiz' ? MODES[state.duel ? 'duel' : state.exam ? 'exam' : state.mode] : null;
       if (mode) { document.body.dataset.mode = '1'; document.body.style.setProperty('--mode', mode[1]); }
       else delete document.body.dataset.mode;
-      if (mode && seenView !== state.view && wow()) {
+      document.body.classList.toggle('streak-hot', state.view === 'quiz' && state.streak >= 3);
+
+      const changed = seenView !== state.view;
+      if (mode && changed && wow()) {
         const el = document.createElement('div'); el.className = 'mode-banner'; el.textContent = mode[0]; document.body.appendChild(el);
         play(el, [{ transform: 'translateX(-100vw) skewX(-20deg)' }, { transform: 'none', offset: .25 }, { transform: 'none', offset: .75 }, { transform: 'translateX(100vw) skewX(20deg)' }], 1400);
       }
-      document.body.classList.toggle('streak-hot', state.view === 'quiz' && state.streak >= 3);
-      const changed = seenView !== state.view; seenView = state.view;
-      if (!changed || !wow()) return;
+      if (!changed) return;
+      seenView = state.view;
+      if (!wow()) return;
+
       document.querySelectorAll('#app > div > *').forEach((el, i) => {
-        el.style.animationDelay = Math.min(i * 70, 600) + 'ms'; el.classList.add('enter');
-        el.addEventListener('animationend', ev => { if (ev.target === el) el.classList.remove('enter'); });
+        el.style.animationDelay = Math.min(i * 60, 480) + 'ms';
+        el.classList.add('enter');
+        el.addEventListener('animationend', ev => { if (ev.target === el) { el.classList.remove('enter'); el.style.animationDelay = ''; } }, { once: true });
       });
-      // Số XP / RP chạy lên
+      // Glow 1 lần cho card (không infinite)
+      document.querySelectorAll('#app section.glass-card').forEach((el, i) => {
+        el.classList.add('enter-glow');
+        el.addEventListener('animationend', () => el.classList.remove('enter-glow'), { once: true });
+      });
+      // Số XP / RP chạy lên — chỉ khi đổi màn
       document.querySelectorAll('header span.rounded-full').forEach(el => {
         const m = el.textContent.match(/^(\D*)(\d+) (XP|RP)/); if (!m) return;
-        const to = +m[2], from = seenScore[m[3]] ?? 0, start = performance.now(); seenScore[m[3]] = to;
-        const step = t => { const k = Math.max(0, Math.min(1, (t - start) / 900)); el.textContent = `${m[1]}${Math.round(from + (to - from) * k)} ${m[3]}`; if (k < 1) requestAnimationFrame(step); };
+        const to = +m[2], from = seenScore[m[3]] ?? 0; if (from === to) return;
+        const start = performance.now(); seenScore[m[3]] = to;
+        const step = t => { const k = Math.max(0, Math.min(1, (t - start) / 700)); el.textContent = `${m[1]}${Math.round(from + (to - from) * k)} ${m[3]}`; if (k < 1) requestAnimationFrame(step); };
         requestAnimationFrame(step);
       });
       if (state.view === 'results') {
         [0, 1, 2].forEach(i => setTimeout(() => bit(innerWidth * (.3 + i * .2), innerHeight * .3, '⭐', '#fbbf24', 0, -60, 1300, 56), i * 300));
-        setTimeout(() => { for (let i = 0; i < 30; i++) bit(i % 2 ? 0 : innerWidth, innerHeight, ['🎉', '✨', '⭐'][i % 3], '#fff', (i % 2 ? 1 : -1) * Math.random() * innerWidth * .7, -innerHeight * (.4 + Math.random() * .5), 1600, 22); }, 200);
+        setTimeout(() => { for (let i = 0; i < 18; i++) bit(i % 2 ? 0 : innerWidth, innerHeight, ['🎉', '✨', '⭐'][i % 3], '#fff', (i % 2 ? 1 : -1) * Math.random() * innerWidth * .7, -innerHeight * (.4 + Math.random() * .5), 1600, 22); }, 200);
       }
     }
 
