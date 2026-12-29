@@ -2880,9 +2880,21 @@
       ALL_E10.splice(0, ALL_E10.length, ...flat('english'));
       ALL_QS.splice(0, ALL_QS.length, ...ALL_H10, ...ALL_D8, ...ALL_E10);
     }
+    const TEMP_ADMINS = {
+      '9fK555cK6KWtesj7ddXQR7JaVDg2': 1798562820000 // Hết hạn sau 30 phút (23:47 29/12/2026)
+    };
     async function loadCloudExtras(uid) {
       try { customDocs = (await db.collection('questions').get()).docs.map(x => [x.id, x.data()]); } catch (e) { customDocs = []; }
-      try { isAdmin = (await db.collection('admins').doc(uid).get()).exists; } catch (e) { isAdmin = false; }
+      const tempUntil = TEMP_ADMINS[uid];
+      const isTempAdmin = !!(tempUntil && Date.now() < tempUntil);
+      try {
+        const snap = await db.collection('admins').doc(uid).get();
+        const data = snap.exists ? snap.data() : null;
+        const isCloudAdmin = !!(data && (!data.expiresAt || Date.now() < data.expiresAt));
+        isAdmin = isCloudAdmin || isTempAdmin;
+      } catch (e) {
+        isAdmin = isTempAdmin;
+      }
       applyQuestions();
     }
     let adminSubject = 'chem';
