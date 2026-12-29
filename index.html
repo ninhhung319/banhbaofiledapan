@@ -242,6 +242,68 @@
       .fx-float, .fx-wave, .fx-flash, .fx-stamp, body.fx-shake #app, .option-btn.fx-hit-bad { animation: none !important; }
     }
 
+
+    /* ===== Aura Thức tỉnh theo hệ ===== */
+    #awk-aura {
+      position: fixed; inset: 0; pointer-events: none; z-index: 25; overflow: hidden;
+    }
+    #awk-aura .awk-glow {
+      position: absolute; inset: 0;
+      box-shadow: inset 0 0 80px 10px var(--awk-c, #f97316);
+      animation: awkBreathe 2.4s ease-in-out infinite alternate;
+      opacity: .55;
+    }
+    @keyframes awkBreathe { from { opacity: .28; } to { opacity: .65; } }
+    #awk-aura .awk-p {
+      position: absolute; pointer-events: none; will-change: transform, opacity;
+      font-size: 1.25rem; filter: drop-shadow(0 0 6px var(--awk-c, #fbbf24));
+    }
+    #awk-aura[data-el="fire"] .awk-p { animation: awkRise 2.8s linear forwards; }
+    #awk-aura[data-el="ice"] .awk-p { animation: awkFall 3.4s linear forwards; }
+    #awk-aura[data-el="thunder"] .awk-p { animation: awkZap 1.2s ease-out forwards; }
+    #awk-aura[data-el="water"] .awk-p { animation: awkBubble 3.6s ease-in forwards; }
+    #awk-aura[data-el="wind"] .awk-p { animation: awkDrift 2.6s linear forwards; }
+    #awk-aura[data-el="earth"] .awk-p { animation: awkQuake 2.2s ease-in forwards; }
+    @keyframes awkRise {
+      0% { transform: translateY(0) scale(.6); opacity: 0; }
+      15% { opacity: 1; }
+      100% { transform: translateY(-110vh) scale(1.3); opacity: 0; }
+    }
+    @keyframes awkFall {
+      0% { transform: translateY(-10vh) rotate(0deg); opacity: 0; }
+      12% { opacity: .95; }
+      100% { transform: translateY(110vh) rotate(360deg); opacity: 0; }
+    }
+    @keyframes awkZap {
+      0% { transform: scaleY(.2) scaleX(.4); opacity: 0; filter: brightness(2); }
+      20% { opacity: 1; transform: scaleY(1) scaleX(1); }
+      100% { opacity: 0; transform: scaleY(1.2) scaleX(.6) translateY(20px); }
+    }
+    @keyframes awkBubble {
+      0% { transform: translateY(0) scale(.5); opacity: 0; }
+      20% { opacity: .9; }
+      100% { transform: translateY(-100vh) scale(1.2); opacity: 0; }
+    }
+    @keyframes awkDrift {
+      0% { transform: translate(0,0) rotate(0deg); opacity: 0; }
+      15% { opacity: .9; }
+      100% { transform: translate(40vw, -80vh) rotate(400deg); opacity: 0; }
+    }
+    @keyframes awkQuake {
+      0% { transform: translateY(0) scale(.5); opacity: 0; }
+      25% { opacity: 1; }
+      100% { transform: translateY(-40vh) scale(1.1) rotate(20deg); opacity: 0; }
+    }
+    body.awk-on header h1 span,
+    body.awk-on .btn-bun {
+      filter: drop-shadow(0 0 10px var(--awk-c, #fbbf24));
+    }
+    body.focus-mode #awk-aura { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      #awk-aura .awk-glow { animation: none; opacity: .35; }
+      #awk-aura .awk-p { animation-duration: .01s !important; opacity: 0 !important; }
+    }
+
   </style>
 </head>
 <body class="text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500/40 selection:text-white">
@@ -599,12 +661,14 @@
       awkSkills().forEach(sk => { a.uses[sk.id] = 0; });
       saveStats();
       SoundFX.finish();
+      const elKey = elementOf(profile);
       if (!calm()) {
-        ribbonBurst?.(20);
-        stamp?.('THỨC TỈNH!', ELEMENTS[elementOf(profile)].line || '#fbbf24');
-        sparkRing?.(innerWidth / 2, innerHeight * 0.4, ELEMENTS[elementOf(profile)].line || '#fbbf24', 20);
+        awkBurst(elKey);
+        ribbonBurst?.(18);
+        stamp?.('THỨC TỈNH!', ELEMENTS[elKey].line || '#fbbf24');
       }
-      showToast(`✨ Thức tỉnh ${ELEMENTS[elementOf(profile)].label}! 3 chiêu × ${AWK_USES_PER_SKILL} lần — đánh liên tục.`, 'success');
+      syncAwkAura();
+      showToast(`✨ Thức tỉnh ${ELEMENTS[elKey].label}! Hiệu ứng ${ELEMENTS[elKey].label} lan tỏa toàn màn.`, 'success');
       if (state.view === 'player' || state.view === 'home') render();
     }
     function endAwakening(manual = true) {
@@ -613,6 +677,7 @@
       a.active = false;
       a.lastEnd = Date.now();
       saveStats();
+      syncAwkAura();
       if (manual) showToast('Đã tắt Thức tỉnh. Hồi 2 giờ mới mở lại.', 'info');
     }
     function awkSkillLeft(skillId) {
@@ -624,6 +689,103 @@
       if (awkSkillLeft(skillId) <= 0) return { ok: false, reason: 'Chiêu này đã hết 2 lần đánh.' };
       if ((stats.xp || 0) < AWK_HIT_COST_XP) return { ok: false, reason: `Cần ${AWK_HIT_COST_XP} XP mỗi phát.` };
       return { ok: true };
+    }
+
+    // ----- Hiệu ứng toàn màn khi Thức tỉnh theo hệ -----
+    const AWK_FX = {
+      fire:    { color: '#f97316', icons: ['🔥', '🧡', '✨', '☄️'], density: 7, interval: 280 },
+      ice:     { color: '#38bdf8', icons: ['❄️', '🧊', '✦', '💧'], density: 8, interval: 320 },
+      thunder: { color: '#a78bfa', icons: ['⚡', '✨', '🌟', '💥'], density: 5, interval: 220 },
+      water:   { color: '#38bdf8', icons: ['💧', '🫧', '🌊', '💙'], density: 7, interval: 300 },
+      wind:    { color: '#34d399', icons: ['🍃', '💨', '🌪️', '✨'], density: 7, interval: 260 },
+      earth:   { color: '#d97706', icons: ['🪨', '🟤', '⛰️', '✨'], density: 6, interval: 340 }
+    };
+    let awkAuraTimer = null;
+    function ensureAwkLayer() {
+      let box = document.getElementById('awk-aura');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'awk-aura';
+        box.innerHTML = '<div class="awk-glow" aria-hidden="true"></div>';
+        document.body.appendChild(box);
+      }
+      return box;
+    }
+    function spawnAwkParticle(elKey) {
+      if (calm() || document.hidden || focusOn) return;
+      const conf = AWK_FX[elKey] || AWK_FX.fire;
+      const box = document.getElementById('awk-aura');
+      if (!box) return;
+      const n = conf.density;
+      for (let i = 0; i < n; i++) {
+        const p = document.createElement('span');
+        p.className = 'awk-p';
+        p.textContent = conf.icons[Math.floor(Math.random() * conf.icons.length)];
+        const size = 12 + Math.random() * 18;
+        p.style.fontSize = size + 'px';
+        if (elKey === 'fire' || elKey === 'water' || elKey === 'earth') {
+          p.style.left = (Math.random() * 100) + 'vw';
+          p.style.bottom = (-5 - Math.random() * 15) + 'vh';
+        } else if (elKey === 'ice') {
+          p.style.left = (Math.random() * 100) + 'vw';
+          p.style.top = (-8 - Math.random() * 10) + 'vh';
+        } else if (elKey === 'thunder') {
+          p.style.left = (8 + Math.random() * 84) + 'vw';
+          p.style.top = (5 + Math.random() * 50) + 'vh';
+          p.style.fontSize = (22 + Math.random() * 28) + 'px';
+        } else { // wind
+          p.style.left = (-5 + Math.random() * 30) + 'vw';
+          p.style.top = (20 + Math.random() * 60) + 'vh';
+        }
+        p.style.animationDuration = (1.6 + Math.random() * 2.2) + 's';
+        p.style.animationDelay = (Math.random() * 0.35) + 's';
+        box.appendChild(p);
+        const ms = 4500;
+        setTimeout(() => p.remove(), ms);
+      }
+    }
+    function awkBurst(elKey) {
+      if (calm()) return;
+      const conf = AWK_FX[elKey] || AWK_FX.fire;
+      // flash toàn màn màu hệ
+      const flash = document.createElement('div');
+      flash.style.cssText = `position:fixed;inset:0;z-index:97;pointer-events:none;background:radial-gradient(circle at 50% 40%, ${conf.color}99, transparent 65%);opacity:0`;
+      document.body.appendChild(flash);
+      flash.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 900, easing: 'ease-out' }).onfinish = () => flash.remove();
+      // mưa icon dày 1 lần
+      for (let k = 0; k < 4; k++) setTimeout(() => spawnAwkParticle(elKey), k * 120);
+      // tia sáng trung tâm
+      for (let i = 0; i < 20; i++) {
+        const a = (i / 20) * Math.PI * 2;
+        const d = 80 + Math.random() * 120;
+        play(temp(`left:50%;top:40%;width:8px;height:8px;border-radius:50%;background:${conf.color};box-shadow:0 0 14px ${conf.color}`),
+          [{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
+           { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) scale(0)`, opacity: 0 }], 800);
+      }
+    }
+    function syncAwkAura() {
+      const on = !!(typeof isAwakened === 'function' && isAwakened() && profile);
+      document.body.classList.toggle('awk-on', on);
+      if (!on) {
+        if (awkAuraTimer) { clearInterval(awkAuraTimer); awkAuraTimer = null; }
+        const box = document.getElementById('awk-aura');
+        if (box) box.remove();
+        document.body.style.removeProperty('--awk-c');
+        return;
+      }
+      const elKey = elementOf(profile);
+      const conf = AWK_FX[elKey] || AWK_FX.fire;
+      document.body.style.setProperty('--awk-c', conf.color);
+      const box = ensureAwkLayer();
+      box.dataset.el = elKey;
+      box.style.setProperty('--awk-c', conf.color);
+      if (!awkAuraTimer) {
+        spawnAwkParticle(elKey);
+        awkAuraTimer = setInterval(() => {
+          if (!isAwakened() || document.hidden) return;
+          spawnAwkParticle(elKey);
+        }, conf.interval);
+      }
     }
 
     const skinOf = c => Object.hasOwn(SKINS, c?.skin) ? c.skin : 'basic';
@@ -1707,6 +1869,7 @@
       syncTimer();
       fxAfterRender();
       moreFx();
+      syncAwkAura();
     }
 
     const MASCOT = `
@@ -2862,9 +3025,18 @@
         saveStats();
         SoundFX.finish();
         castScene(sk.emoji, sk.name, targetName);
+        if (!calm()) {
+          const elKey = elementOf(profile);
+          spawnAwkParticle(elKey);
+          spawnAwkParticle(elKey);
+          sparkRing?.(lastTap.x, lastTap.y, (AWK_FX[elKey] || AWK_FX.fire).color, 12);
+        }
         const remain = awkSkillLeft(skillId);
         showToast(`${sk.emoji} ${sk.name} → ${targetName} (-${sk.dmg} RP) • Còn ${remain} lần`, 'success');
-        if (!isAwakened()) showToast('Đã hết lượt Thức tỉnh. Hồi 2 giờ mới mở lại.', 'amber');
+        if (!isAwakened()) {
+          syncAwkAura();
+          showToast('Đã hết lượt Thức tỉnh. Hồi 2 giờ mới mở lại.', 'amber');
+        }
         if (state.view === 'player') render();
       } catch (e) {
         showToast('Không gửi được chiêu AWK. Kiểm tra mạng / Firestore Rules.', 'error');
