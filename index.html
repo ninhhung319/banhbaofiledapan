@@ -304,6 +304,13 @@
       #awk-aura .awk-p { animation-duration: .01s !important; opacity: 0 !important; }
     }
 
+
+    body.low-fx #amb, body.low-fx .fly, body.low-fx .shimmer { display: none !important; }
+    body.low-fx #awk-aura .awk-p { display: none !important; }
+    body.low-fx #awk-aura .awk-glow { opacity: .22; animation: none; }
+    body.low-fx .mascot, body.low-fx .aura, body.low-fx .steam, body.low-fx .lantern { animation: none !important; }
+    body.low-fx header h1 span { animation: none !important; }
+
   </style>
 </head>
 <body class="text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500/40 selection:text-white">
@@ -712,7 +719,7 @@
       return box;
     }
     function spawnAwkParticle(elKey) {
-      if (calm() || document.hidden || focusOn) return;
+      if (calm() || document.hidden || focusOn || settings.lowFx) return;
       const conf = AWK_FX[elKey] || AWK_FX.fire;
       const box = document.getElementById('awk-aura');
       if (!box) return;
@@ -747,14 +754,13 @@
     function awkBurst(elKey) {
       if (calm()) return;
       const conf = AWK_FX[elKey] || AWK_FX.fire;
-      // flash toàn màn màu hệ
+      // flash toàn màn màu hệ (vẫn giữ khi giảm FX — nhẹ)
       const flash = document.createElement('div');
-      flash.style.cssText = `position:fixed;inset:0;z-index:97;pointer-events:none;background:radial-gradient(circle at 50% 40%, ${conf.color}99, transparent 65%);opacity:0`;
+      flash.style.cssText = `position:fixed;inset:0;z-index:97;pointer-events:none;background:radial-gradient(circle at 50% 40%, ${conf.color}88, transparent 65%);opacity:0`;
       document.body.appendChild(flash);
-      flash.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 900, easing: 'ease-out' }).onfinish = () => flash.remove();
-      // mưa icon dày 1 lần
+      flash.animate([{ opacity: settings.lowFx ? 0.45 : 0.85 }, { opacity: 0 }], { duration: settings.lowFx ? 500 : 900, easing: 'ease-out' }).onfinish = () => flash.remove();
+      if (settings.lowFx) return; // không mưa particle / tia
       for (let k = 0; k < 4; k++) setTimeout(() => spawnAwkParticle(elKey), k * 120);
-      // tia sáng trung tâm
       for (let i = 0; i < 20; i++) {
         const a = (i / 20) * Math.PI * 2;
         const d = 80 + Math.random() * 120;
@@ -779,10 +785,15 @@
       const box = ensureAwkLayer();
       box.dataset.el = elKey;
       box.style.setProperty('--awk-c', conf.color);
+      if (settings.lowFx) {
+        if (awkAuraTimer) { clearInterval(awkAuraTimer); awkAuraTimer = null; }
+        // chỉ giữ viền sáng, không particle bay
+        return;
+      }
       if (!awkAuraTimer) {
         spawnAwkParticle(elKey);
         awkAuraTimer = setInterval(() => {
-          if (!isAwakened() || document.hidden) return;
+          if (!isAwakened() || document.hidden || settings.lowFx) return;
           spawnAwkParticle(elKey);
         }, conf.interval);
       }
@@ -922,7 +933,14 @@
       auth = firebase.auth();
       db = firebase.firestore();
     }
-    let settings = { shuffle: true, antiRepeat: true, instantFeedback: true, sound: true };
+    let settings = { shuffle: true, antiRepeat: true, instantFeedback: true, sound: true, lowFx: false };
+    try {
+      const raw = localStorage.getItem('bb-settings');
+      if (raw) Object.assign(settings, JSON.parse(raw));
+    } catch (e) {}
+    function persistSettings() {
+      try { localStorage.setItem('bb-settings', JSON.stringify(settings)); } catch (e) {}
+    }
     let state = {
       view: 'home', // 'home' | 'quiz' | 'results'
       subject: 'chem', // 'chem' | 'de8' | 'english'
@@ -1141,6 +1159,11 @@
     function fxAnswer(ok) {
       if (calm() || !settings.instantFeedback) return;
       const x = lastTap.x, y = lastTap.y;
+      if (settings.lowFx) {
+        screenFlash(ok);
+        spawnFloat(x, y - 8, ok ? '+XP' : 'Sai', ok ? '#fbbf24' : '#fb7185');
+        return;
+      }
       screenFlash(ok);
       spawnWave(x, y, ok ? '#34d399' : '#f43f5e');
       sparkRing(x, y, ok ? '#6ee7b7' : '#fb7185', ok ? 14 : 8);
@@ -1528,7 +1551,14 @@
     }
 
     function setSubject(subj) { SoundFX.click(); state.subject = subj; render(); }
-    function toggleSetting(k) { SoundFX.click(); settings[k] = !settings[k]; if (k === 'sound') SoundFX.enabled = settings.sound; render(); }
+    function toggleSetting(k) {
+      SoundFX.click();
+      settings[k] = !settings[k];
+      if (k === 'sound') SoundFX.enabled = settings.sound;
+      if (k === 'lowFx') { syncAwkAura?.(); }
+      persistSettings();
+      render();
+    }
     function resetProgress() { SoundFX.click(); if (!confirm('Xoá toàn bộ XP, rank và tiến độ của tài khoản này?')) return; const ev = stats.event, grants = stats.grants || {}; stats = emptyStats(); stats.grants = grants; if (ev && eventOver()) stats.event = ev; saveStats(); showToast('Đã đặt lại tiến độ & XP!', 'info'); render(); }
     function goHome() {
       SoundFX.click();
@@ -2094,6 +2124,9 @@
               </button>
               <button onclick="toggleSetting('instantFeedback')" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition ${settings.instantFeedback ? 'bg-violet-500/20 border-violet-400 text-violet-200' : 'bg-slate-800 border-slate-700 text-slate-400'}">
                 ${settings.instantFeedback ? '✓' : '○'} Hiện đáp án ngay
+              </button>
+              <button onclick="toggleSetting('lowFx')" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition ${settings.lowFx ? 'bg-amber-500/20 border-amber-400 text-amber-200' : 'bg-slate-800 border-slate-700 text-slate-400'}">
+                ${settings.lowFx ? '✓' : '○'} Giảm hiệu ứng
               </button>
             </div>
             <button onclick="startMode('weak')" class="px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 text-xs font-extrabold transition">
@@ -3080,7 +3113,8 @@
         <div class="grid gap-2">${skills.map(sk => {
           const left = awkSkillLeft(sk.id);
           const ok = left > 0 && (stats.xp || 0) >= AWK_HIT_COST_XP;
-          return `<button type="button" onclick="castAwkSkill('${sk.id}', '${esc(targetId)}', '${esc(targetName || 'Đối thủ')}', ${Number(targetRp) || 0})"
+          return `<button type="button" data-awk="${sk.id}" data-tid="${esc(targetId)}" data-tname="${esc(targetName || 'Đối thủ')}" data-trp="${Number(targetRp) || 0}"
+            onclick="castAwkSkill(this.dataset.awk, this.dataset.tid, this.dataset.tname, +this.dataset.trp)"
             class="w-full text-left px-4 py-3 rounded-xl font-bold ${ok ? 'btn-bun' : 'bg-slate-700 text-slate-400'}" ${ok ? '' : 'disabled'}>
             <span class="text-lg">${sk.emoji}</span> ${sk.name}
             <span class="block text-xs font-semibold opacity-90">-${sk.dmg} RP • Còn ${left}/${AWK_USES_PER_SKILL} • ${sk.desc}</span>
@@ -3229,6 +3263,7 @@
     function applyLook() {
       document.body.dataset.bg = bgTheme;
       document.body.classList.toggle('focus-mode', focusOn);
+      document.body.classList.toggle('low-fx', !!settings.lowFx);
       document.getElementById('fab-focus').setAttribute('aria-pressed', focusOn);
       paintCustom();
       document.querySelectorAll('[data-bg-pick]').forEach(b => b.classList.toggle('btn-bun', b.dataset.bgPick === bgTheme));
@@ -3298,7 +3333,8 @@
     }
 
     // ===== Hiệu ứng =====
-    const wow = () => !calm() && !focusOn;
+    const wow = () => !calm() && !focusOn && !settings.lowFx;
+    const liteFx = () => calm() || focusOn || settings.lowFx;
     function bit(x, y, text, color, dx, dy, ms, size = 16, host = document.body) {
       const el = temp(`left:${x}px;top:${y}px;font-size:${size}px;color:${color};font-weight:900;text-shadow:0 0 10px ${color};white-space:nowrap`, text);
       host.appendChild(el);
@@ -3534,7 +3570,7 @@
       const ring = temp(`left:${e.clientX}px;top:${e.clientY}px;width:20px;height:20px;border-radius:50%;border:3px solid #fbbf24`);
       host.appendChild(ring);
       play(ring, [{ transform: 'translate(-50%,-50%) scale(.5)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(5)', opacity: 0 }], 500);
-      for (let i = 0; i < 5; i++) {
+      if (!settings.lowFx) for (let i = 0; i < 5; i++) {
         const a = Math.random() * Math.PI * 2, d = 16 + Math.random() * 34;
         play(temp(`left:${e.clientX}px;top:${e.clientY}px;width:5px;height:5px;border-radius:50%;background:#fde68a;box-shadow:0 0 8px #fbbf24`),
           [{ transform: 'translate(-50%,-50%)', opacity: 1 },
