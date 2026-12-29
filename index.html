@@ -353,7 +353,7 @@
     // ===== HỆ THỐNG RANK: chỉnh điểm và mốc rank tại đây =====
     // RP chỉ được tính khi làm XONG cả bài
     const RP_PER_CORRECT = 1;  // điểm cho mỗi câu đúng (máy chấm)
-    const RP_DAILY_CAP = 100;  // tối đa mỗi ngày, gồm cả thưởng nhiệm vụ
+    const RP_DAILY_CAP = 1200;  // tối đa mỗi ngày, gồm cả thưởng nhiệm vụ
     const RP_MIN_ACCURACY = 0.5;
     const RP_MIN_QUESTIONS = 3;
     const RANKS = [
@@ -383,9 +383,20 @@
         <path d="M24 13 L28 22 L38 23 L30 30 L33 40 L24 34 L15 40 L18 30 L10 23 L20 22Z" fill="${r.color}"/>
       </svg>`;
     }
+    // ===== TÀI KHOẢN NHÂN ĐÔI XP + RP: dán "Mã tài khoản" của Bánh Bao Bí Mật vào giữa hai dấu nháy =====
+    const BOOST_ACCOUNT_ID = '';
+    const boostOf = () => BOOST_ACCOUNT_ID && currentUser === BOOST_ACCOUNT_ID ? 2 : 1;
+    // Nhân điểm và ghi riêng phần cộng thêm để không tính vào sự kiện Quả Bóng Vàng
+    function boosted(n, kind) {
+      const total = n * boostOf();
+      stats.bonus ??= { rp: 0, xp: 0 };
+      stats.bonus[kind] += total - n;
+      return total;
+    }
     function addRP(n) {
       syncEvent(); // chốt điểm cũ trước khi cộng
       const before = rankOf(stats.rp);
+      n = boosted(n, 'rp');
       stats.week = { key: weekKey(), rp: weekRp() + n };
       stats.rp += n; state.sessionRP += n; syncEvent(); saveStats();
       const after = rankOf(stats.rp);
@@ -658,7 +669,8 @@
         frames: Array.isArray(p.frames) ? p.frames : [],
         chestReady: p.chestReady || null,
         chestOpened: p.chestOpened || null,
-        event: p.event || null
+        event: p.event || null,
+        bonus: { rp: Number(p.bonus?.rp) || 0, xp: Number(p.bonus?.xp) || 0 }
       };
     }
     // Đồng hồ điện thoại/máy tính có thể lệch, nên trạng thái online tính theo giờ máy chủ web
@@ -952,7 +964,7 @@
       saveStats();
       trackDaily(ok);
     }
-    function addXP(n) { stats.xp += n; state.sessionXP += n; saveStats(); }
+    function addXP(n) { n = boosted(n, 'xp'); stats.xp += n; state.sessionXP += n; saveStats(); }
     function bumpStreak(ok) {
       if (ok) {
         state.streak++;
@@ -1948,7 +1960,7 @@
 
     // Ghi lại điểm của mình; sau giờ kết thúc thì giữ nguyên để không đổi được kết quả
     function syncEvent() {
-      if (stats.event?.id !== EVENT.id || !eventOver()) stats.event = { id: EVENT.id, rp: stats.rp, xp: stats.xp };
+      if (stats.event?.id !== EVENT.id || !eventOver()) stats.event = { id: EVENT.id, rp: Math.max(0, stats.rp - (stats.bonus?.rp || 0)), xp: Math.max(0, stats.xp - (stats.bonus?.xp || 0)) };
     }
     const eventScore = p => {
       const e = p.card?.ev;
@@ -2037,7 +2049,7 @@
         stats.frames.push(k);
         showToast(`Mở rương được ${FRAMES[k][0]}! Vào Nhân vật để đeo.`, 'success');
       } else {
-        const xp = 20 + Math.floor(Math.random() * 41);
+        const xp = boosted(20 + Math.floor(Math.random() * 41), 'xp');
         stats.xp += xp;
         showToast(`Mở rương được +${xp} XP!`, 'amber');
       }
