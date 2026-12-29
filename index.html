@@ -439,7 +439,10 @@
     };
     // Cộng RP TUẦN một lần (chỉ trong đúng tuần ghi ở "week" = ngày thứ Hai)
     const WEEK_GRANTS = {
-      '9fK555cK6KWtesj7ddXQR7JaVDg2': { week: '2026-12-28', rp: 60 }
+      '9fK555cK6KWtesj7ddXQR7JaVDg2': [
+        { week: '2026-12-28', rp: 60 },
+        { week: '2026-12-28', rp: 80, tag: ':80' }
+      ]
     };
     const boostOf = () => BOOST_ACCOUNT_ID && currentUser === BOOST_ACCOUNT_ID ? BOOST_MULT : 1;
     // Nhân điểm và ghi riêng phần cộng thêm để không tính vào sự kiện Quả Bóng Vàng
@@ -879,10 +882,11 @@
           stats.bonus.rp = (Number(stats.bonus.rp) || 0) + grantRp;
           didGrant = true;
         }
-        const wg = WEEK_GRANTS[user.uid];
-        if (wg && wg.week === weekKey() && !stats.grants['week:' + user.uid + ':' + wg.week]) {
+        for (const wg of WEEK_GRANTS[user.uid] || []) {
+          const wgKey = 'week:' + user.uid + ':' + wg.week + (wg.tag || '');
+          if (wg.week !== weekKey() || stats.grants[wgKey]) continue;
           stats.week = { key: wg.week, rp: weekRp() + wg.rp };
-          stats.grants['week:' + user.uid + ':' + wg.week] = true;
+          stats.grants[wgKey] = true;
           didGrant = true;
         }
         syncEvent();
