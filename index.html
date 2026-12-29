@@ -356,6 +356,9 @@
     const RP_DAILY_CAP = 1200;  // tối đa mỗi ngày, gồm cả thưởng nhiệm vụ
     const RP_MIN_ACCURACY = 0.5;
     const RP_MIN_QUESTIONS = 3;
+    const RP_EXHAUST_AFTER = 2; // sau 2 lần làm cùng phần trong ngày → hết lượt
+    const RP_EXHAUST_FLAT = 1;  // mỗi lần sau khi hết lượt chỉ còn 1 RP
+    const RP_RESET_OTHER = 4;   // làm phần khác 4 lần (trong khoảng 3–5) thì reset lượt phần đã hết
     const RANKS = [
       { name: 'Đồng',        min: 0,    color: '#c2773f', div: true },
       { name: 'Bạc',         min: 60,  color: '#cbd5e1', div: true },
@@ -385,8 +388,16 @@
     }
     // ===== TÀI KHOẢN NHÂN ĐÔI XP + RP: dán "Mã tài khoản" của Bánh Bao Bí Mật vào giữa hai dấu nháy =====
     const BOOST_ACCOUNT_ID = '9fK555cK6KWtesj7ddXQR7JaVDg2';
-    const BOOST_MULT = 1.2; // tài khoản này nhận 1.2x XP/RP mỗi lần làm bài
-    const BOOST_GRANT_XP = 7000; // cộng một lần khi đăng nhập (nếu chưa nhận)
+    const BOOST_MULT = 1.79; // tài khoản này nhận 1.79x XP/RP mỗi lần làm bài
+    // Cộng XP một lần khi đăng nhập (uid → số XP). Cờ lưu trong stats.grants[uidKey]
+    const XP_GRANTS = {
+      // '9fK555cK6KWtesj7ddXQR7JaVDg2': không cộng thêm 7k nữa
+      'hkZrhtOh0UZdHrZTJzGdAPrJ57N2': 5000
+    };
+    // Cộng RP một lần khi đăng nhập (uid → số RP)
+    const RP_GRANTS = {
+      '9fK555cK6KWtesj7ddXQR7JaVDg2': 57  // Bánh Bao +57 RP
+    };
     const boostOf = () => BOOST_ACCOUNT_ID && currentUser === BOOST_ACCOUNT_ID ? BOOST_MULT : 1;
     // Nhân điểm và ghi riêng phần cộng thêm để không tính vào sự kiện Quả Bóng Vàng
     function boosted(n, kind) {
@@ -419,7 +430,7 @@
               <p class="text-xs text-slate-400">${r.next ? `Còn ${r.next.min - stats.rp} RP để lên ${r.next.name}` : 'Bạn đang ở bậc cao nhất'}</p>
             </div>
           </div>
-          <p class="text-xs text-slate-400">Làm xong bài mới có RP: mỗi câu đúng ${RP_PER_CORRECT} RP, đúng từ 80% x1.25, đúng hết x1.5 • Hôm nay: ${stats.daily?.date === today() ? stats.daily.rp || 0 : 0}/${RP_DAILY_CAP} RP</p>
+          <p class="text-xs text-slate-400">Làm xong bài mới có RP: mỗi câu đúng ${RP_PER_CORRECT} RP, ≥80% x1.25, 100% x1.5 • Lần 2 trong ngày: nửa RP • Hết lượt: chỉ 1 RP (làm ${RP_RESET_OTHER} phần khác để mở lại) • Hôm nay: ${stats.daily?.date === today() ? stats.daily.rp || 0 : 0}/${RP_DAILY_CAP} RP</p>
           <div class="flex flex-wrap gap-1.5">${RANKS.map((x, i) => `<span class="px-2 py-1 rounded-lg text-[11px] font-bold border ${i === r.i ? 'bg-white/10' : 'opacity-60'}" style="color:${x.color};border-color:${x.color}">${x.name} ${x.min}</span>`).join('')}</div>
         </section>`;
     }
@@ -460,7 +471,7 @@
       locked: false
     };
 
-    function emptyStats() { return { xp: 0, rp: 0, bestStreak: 0, completedIds: [], weakIds: [], skill: { day: '', used: 0, lastAt: 0, targets: {} }, granted7k: false }; }
+    function emptyStats() { return { xp: 0, rp: 0, bestStreak: 0, completedIds: [], weakIds: [], skill: { day: '', used: 0, lastAt: 0, targets: {} }, grants: {} }; }
     // ===== TÍNH NĂNG THÊM: chỉnh số liệu tại đây =====
     const SPEED_SECONDS = 15, SPEED_COUNT = 10, DAILY_GOAL = 10, DAILY_REWARD = 20, LIFELINES = 3;
     const today = (offset = 0) => new Date(Date.now() + offset * 86400000).toLocaleDateString('en-CA');
@@ -470,6 +481,7 @@
       if (stats.daily?.date !== today()) stats.daily = { date: today(), correct: 0, rewarded: false };
       stats.daily.rp ??= 0;
       stats.daily.plays ??= {};
+      stats.daily.recover ??= {}; // số lần làm phần khác kể từ khi hết lượt từng mode
       return stats.daily;
     }
     function trackDaily(ok) {
@@ -496,13 +508,33 @@
       else {
         const key = `${state.subject}:${state.mode}`;
         const times = d.plays[key] || 0;
-        d.plays[key] = times + 1;
         const accuracyBonus = acc === 1 ? 1.5 : acc >= 0.8 ? 1.25 : 1;
-        const repeat = [1, 0.5][times] || 0;
-        gain = Math.round(right * RP_PER_CORRECT * accuracyBonus * repeat);
-        notes.push(`Đúng ${right}/${graded.length} câu${accuracyBonus > 1 ? `, thưởng chính xác x${accuracyBonus}` : ''}`);
-        if (times === 1) notes.push('Làm lại bài này lần 2 trong ngày: còn một nửa RP');
-        if (times >= 2) notes.push('Bài này đã hết lượt tính RP hôm nay');
+        if (times >= RP_EXHAUST_AFTER) {
+          // Hết lượt: chỉ còn 1 RP cho đến khi làm đủ phần khác
+          gain = RP_EXHAUST_FLAT;
+          const need = Math.max(0, RP_RESET_OTHER - (d.recover[key] || 0));
+          notes.push(`Đúng ${right}/${graded.length} câu nhưng đã hết lượt → chỉ +${RP_EXHAUST_FLAT} RP`);
+          notes.push(need ? `Làm thêm ${need} phần khác để mở lại RP bình thường` : 'Sắp mở lại RP bình thường');
+        } else {
+          const repeat = times === 0 ? 1 : 0.5; // lần 1: đủ, lần 2: nửa
+          gain = Math.round(right * RP_PER_CORRECT * accuracyBonus * repeat);
+          notes.push(`Đúng ${right}/${graded.length} câu${accuracyBonus > 1 ? `, thưởng chính xác x${accuracyBonus}` : ''}`);
+          if (times === 1) notes.push('Làm lại phần này lần 2 trong ngày: còn một nửa RP');
+        }
+        // Đếm lượt phần này
+        d.plays[key] = times + 1;
+        // Mỗi lần hoàn thành 1 phần hợp lệ → cộng recover cho các phần KHÁC đã hết lượt
+        d.recover ??= {};
+        Object.keys(d.plays).forEach(other => {
+          if (other === key) return;
+          if ((d.plays[other] || 0) < RP_EXHAUST_AFTER) return;
+          d.recover[other] = (d.recover[other] || 0) + 1;
+          if (d.recover[other] >= RP_RESET_OTHER) {
+            d.plays[other] = 0;
+            d.recover[other] = 0;
+            notes.push(`Đã mở lại RP bình thường cho phần khác (sau ${RP_RESET_OTHER} phần)`);
+          }
+        });
       }
       if (!state.duel && d.correct >= DAILY_GOAL && !d.rewarded && d.rp < RP_DAILY_CAP) {
         d.rewarded = true;
@@ -673,7 +705,7 @@
         chestOpened: p.chestOpened || null,
         event: p.event || null,
         bonus: { rp: Number(p.bonus?.rp) || 0, xp: Number(p.bonus?.xp) || 0 },
-        granted7k: !!p.granted7k
+        grants: (p.grants && typeof p.grants === 'object') ? p.grants : (p.granted7k ? { '9fK555cK6KWtesj7ddXQR7JaVDg2': true } : {})
       };
     }
     // Đồng hồ điện thoại/máy tính có thể lệch, nên trạng thái online tính theo giờ máy chủ web
@@ -782,15 +814,27 @@
         stats = normalizeStats(mine.exists ? mine.data().stats : {});
         currentUser = user.uid;
         pendingProfile = null;
-        // Cộng một lần +7000 XP cho tài khoản boost (chỉ khi chưa nhận)
-        if (user.uid === BOOST_ACCOUNT_ID && !stats.granted7k) {
-          stats.xp = (Number(stats.xp) || 0) + BOOST_GRANT_XP;
-          stats.granted7k = true;
-          stats.bonus ??= { rp: 0, xp: 0 };
-          stats.bonus.xp = (Number(stats.bonus.xp) || 0) + BOOST_GRANT_XP;
+        // Cộng XP / RP một lần theo bảng grant (mỗi uid chỉ nhận 1 lần mỗi loại)
+        stats.grants ??= {};
+        stats.bonus ??= { rp: 0, xp: 0 };
+        let didGrant = false;
+        const grantXp = XP_GRANTS[user.uid];
+        if (grantXp && !stats.grants[user.uid]) {
+          stats.xp = (Number(stats.xp) || 0) + grantXp;
+          stats.grants[user.uid] = true;
+          stats.bonus.xp = (Number(stats.bonus.xp) || 0) + grantXp;
+          didGrant = true;
+        }
+        const rpKey = 'rp:' + user.uid;
+        const grantRp = RP_GRANTS[user.uid];
+        if (grantRp && !stats.grants[rpKey]) {
+          stats.rp = (Number(stats.rp) || 0) + grantRp;
+          stats.grants[rpKey] = true;
+          stats.bonus.rp = (Number(stats.bonus.rp) || 0) + grantRp;
+          didGrant = true;
         }
         syncEvent();
-        if (!mine.exists || !pub.exists || pub.data().card?.ev?.id !== EVENT.id || (user.uid === BOOST_ACCOUNT_ID && stats.granted7k)) await pushToServer();
+        if (!mine.exists || !pub.exists || pub.data().card?.ev?.id !== EVENT.id || didGrant) await pushToServer();
         stopBoard = db.collection('players').orderBy('rp', 'desc').limit(50).onSnapshot(
           snap => { board = snap.docs.map(d => ({ id: d.id, ...d.data() })); refreshBoard(); if (!eventOver()) refreshEvent(); },
           () => showToast('Không tải được bảng xếp hạng.', 'error'));
