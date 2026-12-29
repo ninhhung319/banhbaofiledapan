@@ -193,6 +193,21 @@
     body.focus-mode #amb, body.focus-mode::after { display:none; }
     .mode-banner { position:fixed; left:0; right:0; top:38%; z-index:95; text-align:center; font-size:2rem; font-weight:900; color:#fff; text-shadow:0 0 24px var(--mode),0 0 8px var(--mode); pointer-events:none; }
     @media (prefers-reduced-motion: reduce) { #amb { display:none; } }
+
+    /* ===== Bị tấn công + hiệu ứng toàn trang ===== */
+    .atk { position:fixed; inset:0; z-index:120; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.5rem; pointer-events:none; text-align:center; padding:1rem; background:radial-gradient(circle, rgba(10,5,20,.88), rgba(10,5,20,.55)); box-shadow:inset 0 0 120px 30px var(--c); font-weight:900; color:#fff; }
+    .atk .me { width:9rem; position:relative; }
+    .atk .shot { position:absolute; font-size:4.5rem; left:50%; top:30%; filter:drop-shadow(0 0 22px var(--c)); }
+    section.glass-card { animation:glow 6s ease-in-out infinite alternate; }
+    @keyframes glow { 33% { border-color:rgba(251,146,60,.55); } 66% { border-color:rgba(56,189,248,.55); } 100% { border-color:rgba(217,70,239,.55); } }
+    #app .h-full { transform-origin:left; animation:grow 1.1s ease-out; }
+    @keyframes grow { from { transform:scaleX(0); } }
+    .menu-btn:hover, .menu-btn:active { animation:jelly .5s; }
+    @keyframes jelly { 30% { scale:1.12 .9; } 60% { scale:.95 1.06; } }
+    .stop.now { animation:float 2s ease-in-out infinite; }
+    .deal { animation:deal .45s cubic-bezier(.2,1.5,.4,1) backwards; }
+    @keyframes deal { from { opacity:0; translate:60px 0; scale:.9; } }
+    body.focus-mode section.glass-card { animation:none; }
   </style>
 </head>
 <body class="text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500/40 selection:text-white">
@@ -527,7 +542,7 @@
     const boostOf = () => BOOST_ACCOUNT_ID && currentUser === BOOST_ACCOUNT_ID ? BOOST_MULT : 1;
     // Nhân điểm và ghi riêng phần cộng thêm để không tính vào sự kiện Quả Bóng Vàng
     function boosted(n, kind) {
-      const total = n * boostOf();
+      const total = Math.round(n * boostOf());
       stats.bonus ??= { rp: 0, xp: 0 };
       stats.bonus[kind] += total - n;
       return total;
@@ -822,15 +837,15 @@
 
     function normalizeStats(p = {}) {
       return {
-        xp: Number(p.xp) || 0,
-        rp: Number(p.rp) || 0,
+        xp: Math.round(Number(p.xp) || 0),
+        rp: Math.round(Number(p.rp) || 0),
         bestStreak: Number(p.bestStreak) || 0,
         completedIds: Array.isArray(p.completedIds) ? p.completedIds : [],
         weakIds: Array.isArray(p.weakIds) ? p.weakIds : [],
         daily: p.daily || null,
         days: p.days || null,
         wrong: p.wrong || {},
-        week: p.week || null,
+        week: p.week ? { ...p.week, rp: Math.round(p.week.rp) || 0 } : null,
         frames: Array.isArray(p.frames) ? p.frames : [],
         chestReady: p.chestReady || null,
         chestOpened: p.chestOpened || null,
@@ -981,7 +996,6 @@
         render();
         leaving = false; beat().then(loadOnline);
         showToast(`Chào mừng ${profile.name}!`, 'success');
-        applyIncomingHits();
       } catch (e) {
         authBusy = false;
         await auth.signOut();
@@ -2489,8 +2503,12 @@
         snap.docs.forEach(doc => {
           const h = doc.data();
           const dmg = Math.min(Number(h.damage) || SKILL_DAMAGE, Math.max(0, stats.rp));
-          stats.rp = Math.max(0, (stats.rp || 0) - dmg);
-          lost += dmg;
+          const blocked = !!X().shield;
+          if (blocked) X().shield = false;
+          else { stats.rp = Math.max(0, (stats.rp || 0) - dmg); lost += dmg; }
+          const entry = { from: String(h.fromName || 'Ai đó'), skill: String(h.skill || 'Chiêu thức'), element: h.element, dmg: blocked ? 0 : dmg, at: Number(h.at) || Date.now() };
+          X().hitLog = [entry, ...(X().hitLog || [])].slice(0, 10);
+          queueAttack(entry);
           batch.update(doc.ref, { applied: true, appliedAt: Date.now() });
         });
         await batch.commit();
@@ -2531,6 +2549,7 @@
         s.targets[targetId] = today();
         saveStats();
         SoundFX.finish();
+        castScene(skill.emoji, skill.name, targetName);
         showToast(`${skill.emoji} ${skill.name} đã gửi tới ${targetName}! (-${SKILL_DAMAGE} RP khi họ online)`, 'success');
         if (state.view === 'player') render();
       } catch (e) {
@@ -2581,6 +2600,8 @@
         ${btn('startRain()', '🌧️ Mưa đáp án')}
         ${btn('reviewDue()', `🧠 Cần ôn: ${dueList().length}`)}
         ${btn('openCards()', '🃏 Thẻ sưu tầm')}
+        ${btn('openHits()', '💥 Ai đánh mình')}
+        ${btn('buyShield()', X().shield ? '🛡️ Đang có khiên' : '🛡️ Mua khiên (30 XP)')}
         ${btn('openWar()', '🐉 Boss cả lớp')}
         ${btn('openPlayers()', '👥 Người chơi')}
         ${btn('openPlayer(currentUser)', '🪪 Hồ sơ của tôi')}
@@ -2751,6 +2772,7 @@
     // ===== Đấu boss (chơi vui, không tính XP/RP) =====
     let boss = null;
     function startBoss() {
+      if (DATA[state.subject].mcq.length < 8) document.getElementById('boss').close();
       const pool = shuffleArray([...DATA[state.subject].mcq]).slice(0, 15);
       if (pool.length < 8) return showToast('Môn này chưa đủ câu trắc nghiệm.', 'amber');
       rain = null;
@@ -2889,7 +2911,7 @@
       const h = d.querySelector('.rain').clientHeight;
       d.querySelectorAll('[data-i]').forEach((b, i) => {
         b.onclick = () => end(i);
-        const a = b.animate([{ transform: `translateY(${-b.offsetHeight}px)` }, { transform: `translateY(${h}px)` }], { duration: 10000, delay: [0, 700, 1500, 2200][i], fill: 'both' });
+        const a = b.animate([{ transform: `translateY(${-b.offsetHeight}px)` }, { transform: `translateY(${h}px)` }], { duration: 10000, delay: [0, 900, 2600, 3500][i], fill: 'both' });
         a.onfinish = () => { if (isRight(q, i)) end(-1); };
       });
     }
@@ -2956,7 +2978,19 @@
     });
     // Hiệu ứng sau mỗi lần vẽ màn hình
     let seenView = '', seenScore = {};
+    let dealt = '';
     function moreFx() {
+      watchHits();
+      const dealKey = state.view + ':' + (state.view === 'quiz' ? state.currentIndex : '');
+      if (dealKey !== dealt && wow()) {
+        document.querySelectorAll('#app .option-btn, #app .menu-btn, #app details, #app section > button').forEach((el, i) => {
+          el.style.animationDelay = Math.min(i * 60, 700) + 'ms'; el.classList.add('deal');
+          el.addEventListener('animationend', () => { el.classList.remove('deal'); el.style.animationDelay = ''; }, { once: true });
+        });
+        const icon = { players: '👥', player: '🪪', wrong: '📕', profile: '🎨', duel: '🥊', admin: '🛠️' }[state.view];
+        if (icon) for (let i = 0; i < 14; i++) bit(Math.random() * innerWidth, innerHeight, icon, '#fff', Math.random() * 60 - 30, -innerHeight * (.3 + Math.random() * .6), 1800, 24);
+      }
+      dealt = dealKey;
       const MODES = { mcq: ['🎯 Trắc nghiệm', '#38bdf8'], tf: ['⚖️ Đúng hay Sai', '#34d399'], short: ['✍️ Trả lời ngắn', '#fbbf24'], essay: ['🃏 Ghi nhớ', '#c084fc'],
         all: ['⚔️ Tổng hợp', '#fb923c'], weak: ['🧠 Ôn lại', '#f472b6'], exam: ['📝 Thi thử', '#f43f5e'], duel: ['🥊 Đấu 1 chọi 1', '#ef4444'] };
       const mode = state.view === 'duel' ? MODES.duel : state.view === 'quiz' ? MODES[state.duel ? 'duel' : state.exam ? 'exam' : state.mode] : null;
@@ -2984,6 +3018,62 @@
         [0, 1, 2].forEach(i => setTimeout(() => bit(innerWidth * (.3 + i * .2), innerHeight * .3, '⭐', '#fbbf24', 0, -60, 1300, 56), i * 300));
         setTimeout(() => { for (let i = 0; i < 30; i++) bit(i % 2 ? 0 : innerWidth, innerHeight, ['🎉', '✨', '⭐'][i % 3], '#fff', (i % 2 ? 1 : -1) * Math.random() * innerWidth * .7, -innerHeight * (.4 + Math.random() * .5), 1600, 22); }, 200);
       }
+    }
+
+    // ===== Cảnh tấn công =====
+    const ELEMENT_HIT = { fire: ['🔥', '#f97316'], ice: ['❄️', '#38bdf8'] };
+    let attackQueue = [], attacking = false;
+    function scene(color, html) {
+      const el = document.createElement('div'); el.className = 'atk'; el.style.setProperty('--c', color); el.innerHTML = html;
+      (document.querySelector('dialog[open]') || document.body).appendChild(el);
+      setTimeout(() => el.remove(), 2600);
+      return el;
+    }
+    function queueAttack(h) { attackQueue.push(h); if (!attacking) nextAttack(); }
+    function nextAttack() {
+      const h = attackQueue.shift();
+      if (!h) { attacking = false; return; }
+      attacking = true;
+      const [icon, color] = ELEMENT_HIT[h.element] || [SKILLS[h.element]?.emoji || '⚡', '#f43f5e'];
+      const el = scene(color, `<p class="text-xl">⚠️ ${esc(h.from)} tấn công bạn!</p><p>${esc(h.skill)}</p>
+        <div class="me">${bunSVG(profile)}</div><span class="shot">${icon}</span>
+        <p style="font-size:2.5rem">${h.dmg ? `-${h.dmg} RP` : '🛡️ Khiên đã chặn!'}</p>`);
+      if (!calm()) {
+        el.querySelector('.shot').animate([{ transform: 'translate(-50%,-70vh) scale(.4) rotate(0)' }, { transform: 'translate(-50%,0) scale(1.6) rotate(360deg)', offset: .4 }, { transform: 'translate(-50%,0) scale(3)', opacity: 0, offset: .65 }, { transform: 'translate(-50%,0)', opacity: 0 }], { duration: 2000, fill: 'forwards' });
+        setTimeout(() => {
+          el.querySelector('.me').animate([{ translate: '0' }, { translate: '-18px', rotate: '-12deg' }, { translate: '18px', rotate: '12deg' }, { translate: '-8px' }, { translate: '0' }], { duration: 600 });
+          firework(innerWidth / 2, innerHeight / 2, el);
+        }, 800);
+      }
+      setTimeout(nextAttack, 2700);
+    }
+    function castScene(icon, skillName, target) {
+      const el = scene('#fbbf24', `<p class="text-xl">Bạn tung ${esc(skillName)}!</p><div class="me">${bunSVG(profile)}</div><span class="shot">${esc(icon)}</span><p>Mục tiêu: ${esc(target)}</p>`);
+      if (!calm()) el.querySelector('.shot').animate([{ transform: 'translate(-50%,40px) scale(.5)' }, { transform: 'translate(-50%,0) scale(1.8)', offset: .4 }, { transform: 'translate(-50%,-80vh) scale(.6) rotate(720deg)' }], { duration: 1800, fill: 'forwards' });
+    }
+    function openHits() {
+      const log = X().hitLog || [];
+      sheet('💥 Ai đánh mình', `<ul class="space-y-2 text-sm mb-3">${log.map(h => `<li class="rounded-xl bg-white/10 px-3 py-2"><b>${esc(h.from)}</b> dùng ${esc(h.skill)}: ${h.dmg ? `-${h.dmg} RP` : 'bị khiên chặn'}<br><small>${new Date(h.at).toLocaleString('vi-VN')}</small></li>`).join('') || '<li>Chưa ai đánh bạn.</li>'}</ul>
+        <button onclick="queueAttack({from:'Bánh Bao Tập Trận',skill:'Đòn thử',element:'fire',dmg:0,at:Date.now()})" class="btn-bun w-full py-3 rounded-full font-black">Xem thử hiệu ứng (không mất RP)</button>`);
+    }
+    function buyShield() {
+      if (X().shield) return showToast('Bạn đang có khiên, chặn được đòn kế tiếp.', 'success');
+      if (stats.xp < 30) return showToast('Cần 30 XP để mua khiên.', 'amber');
+      if (!confirm('Mua khiên với 30 XP? Khiên chặn 1 đòn.')) return;
+      stats.xp -= 30; X().shield = true; saveStats(); render(); firework(innerWidth / 2, innerHeight / 2);
+    }
+    // Nghe đòn đánh ngay khi đang online
+    let watched = null, stopHits = null, hitBusy = false;
+    function watchHits() {
+      if (watched === currentUser) return;
+      if (stopHits) stopHits();
+      stopHits = null; watched = currentUser; attackQueue = [];
+      if (!currentUser || !db) return;
+      stopHits = db.collection('hits').where('to', '==', currentUser).where('applied', '==', false).onSnapshot(async snap => {
+        if (hitBusy || snap.empty) return;
+        hitBusy = true; await applyIncomingHits(); hitBusy = false;
+        if (state.view === 'home') render();
+      }, () => {});
     }
 
     if (auth) auth.onAuthStateChanged(onUser);
