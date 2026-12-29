@@ -488,6 +488,9 @@
     // RP chỉ được tính khi làm XONG cả bài
     const RP_PER_CORRECT = 1;  // điểm cho mỗi câu đúng (máy chấm)
     const RP_DAILY_CAP = 1200;  // tối đa mỗi ngày, gồm cả thưởng nhiệm vụ
+    // Mở không giới hạn RP (lượt + trần ngày) đến hết ngày này — trùng sự kiện QBV
+    const FREE_UNTIL = '2026-12-30';
+    const freeNow = () => today() <= FREE_UNTIL;
     const RP_MIN_ACCURACY = 0.5;
     const RP_MIN_QUESTIONS = 3;
     const RP_EXHAUST_AFTER = 2; // sau 2 lần làm cùng phần trong ngày → hết lượt
@@ -571,7 +574,9 @@
               <p class="text-xs text-slate-400">${r.next ? `Còn ${r.next.min - stats.rp} RP để lên ${r.next.name}` : 'Bạn đang ở bậc cao nhất'}</p>
             </div>
           </div>
-          <p class="text-xs text-slate-400">Làm xong bài mới có RP: mỗi câu đúng ${RP_PER_CORRECT} RP, ≥80% x1.25, 100% x1.5 • Lần 2 trong ngày: nửa RP • Hết lượt: chỉ 1 RP (làm ${RP_RESET_OTHER} phần khác để mở lại) • Hôm nay: ${stats.daily?.date === today() ? stats.daily.rp || 0 : 0}/${RP_DAILY_CAP} RP</p>
+          <p class="text-xs text-slate-400">${freeNow()
+            ? `🎉 Đang mở không giới hạn đến hết ${FREE_UNTIL}: làm lại vẫn nhận đủ RP, không chạm trần ngày. Mỗi câu đúng ${RP_PER_CORRECT} RP, ≥80% x1.25, 100% x1.5 • Hôm nay đã nhận: ${stats.daily?.date === today() ? stats.daily.rp || 0 : 0} RP`
+            : `Làm xong bài mới có RP: mỗi câu đúng ${RP_PER_CORRECT} RP, ≥80% x1.25, 100% x1.5 • Lần 2 trong ngày: nửa RP • Hết lượt: chỉ 1 RP (làm ${RP_RESET_OTHER} phần khác để mở lại) • Hôm nay: ${stats.daily?.date === today() ? stats.daily.rp || 0 : 0}/${RP_DAILY_CAP} RP`}</p>
           <div class="flex flex-wrap gap-1.5">${RANKS.map((x, i) => `<span class="px-2 py-1 rounded-lg text-[11px] font-bold border ${i === r.i ? 'bg-white/10' : 'opacity-60'}" style="color:${x.color};border-color:${x.color}">${x.name} ${x.min}</span>`).join('')}</div>
         </section>`;
     }
@@ -678,13 +683,14 @@
           }
         });
       }
-      if (!state.duel && d.correct >= DAILY_GOAL && !d.rewarded && d.rp < RP_DAILY_CAP) {
+      if (!state.duel && d.correct >= DAILY_GOAL && !d.rewarded && (freeNow() || d.rp < RP_DAILY_CAP)) {
         d.rewarded = true;
         gain += DAILY_REWARD;
         notes.push(`Nhiệm vụ hằng ngày +${DAILY_REWARD}`);
       }
-      const allowed = Math.min(gain, Math.max(0, RP_DAILY_CAP - d.rp));
-      if (allowed < gain || d.rp + allowed >= RP_DAILY_CAP) notes.push(`Đã chạm giới hạn ${RP_DAILY_CAP} RP hôm nay`);
+      // Trong thời gian mở giới hạn (đến hết sự kiện): không chạm trần RP ngày
+      const allowed = freeNow() ? gain : Math.min(gain, Math.max(0, RP_DAILY_CAP - d.rp));
+      if (!freeNow() && (allowed < gain || d.rp + allowed >= RP_DAILY_CAP)) notes.push(`Đã chạm giới hạn ${RP_DAILY_CAP} RP hôm nay`);
       d.rp += allowed;
       state.rpNote = notes.join(' • ');
       saveStats();
@@ -1077,6 +1083,7 @@
       banner.className = 'update-banner fixed top-0 left-0 right-0 z-[60] px-4 py-3 text-center text-sm font-semibold flex flex-wrap items-center justify-center gap-3 shadow-lg';
       banner.innerHTML = `
         ${honorOver() ? '' : `<span class="w-full font-extrabold">${PRIZE}</span>`}
+        <span>🎉 Đang mở <b>không giới hạn RP</b> đến hết 30/12 (sự kiện Quả Bóng Vàng). Làm lại vẫn đủ điểm!</span>
         <span>🔄 Web đôi khi được cập nhật. Nếu thấy lỗi hoặc giao diện cũ, hãy <b>tải lại trang</b> nhé!</span>
         <button type="button" onclick="dismissUpdateNotice()" class="px-3 py-1 rounded-lg bg-amber-500/30 hover:bg-amber-500/50 text-amber-100 text-xs font-bold transition">
           Đã hiểu
@@ -2586,26 +2593,47 @@
       </section>`;
     }
 
+    // Icon SVG gọn, gradient nhẹ — thay emoji cho menu
+    const ICO = {
+      chest: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M3 12h18M12 8v12"/><path d="M8 8V6a2 2 0 012-2h4a2 2 0 012 2v2"/><circle cx="12" cy="14" r="1.2" fill="currentColor"/></svg>',
+      exam: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>',
+      duel: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5L3 6l3-3 11.5 11.5M19 15l2 2-3 3-2-2"/><path d="M9.5 6.5L18 15"/><path d="M6 9L3 6"/><path d="M15 18l3 3"/></svg>',
+      wrong: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/><path d="M10 10l4 4M14 10l-4 4"/></svg>',
+      boss: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c2 2 6 3 6 7 0 4-2.5 6-6 7-3.5-1-6-3-6-7 0-4 4-5 6-7z"/><path d="M9 11h.01M15 11h.01"/><path d="M9 15c1 .8 2 1.2 3 1.2s2-.4 3-1.2"/><path d="M5 8L3 4M19 8l2-4"/></svg>',
+      pet: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="14" rx="7" ry="6"/><path d="M8 10c0-3 2-5 4-5s4 2 4 5"/><circle cx="10" cy="13" r="1" fill="currentColor"/><circle cx="14" cy="13" r="1" fill="currentColor"/><path d="M10 16h4"/></svg>',
+      map: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6z"/><path d="M9 4v14M15 6v14"/></svg>',
+      rain: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 18l-1 2M12 18l-1 2M16 18l-1 2"/><path d="M7 14a5 5 0 1110 0H7z"/><path d="M12 4v2"/></svg>',
+      brain: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 00-3 3v.5A3 3 0 006 11.5V13a3 3 0 003 3h.5"/><path d="M12 5a3 3 0 013 3v.5A3 3 0 0118 11.5V13a3 3 0 01-3 3h-.5"/><path d="M9.5 16v2a2.5 2.5 0 005 0v-2"/><path d="M12 5V3"/></svg>',
+      cards: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="16" rx="2"/><path d="M10 8h4M10 12h4M10 16h2"/><path d="M4 8l2-1M4 16l2 1"/></svg>',
+      hits: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 10-12h-7l1-8z"/></svg>',
+      shield: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg>',
+      war: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4c3 2 7 3 7 8 0 5-3 8-7 9-4-1-7-4-7-9 0-5 4-6 7-8z"/><path d="M9 11c1 2 2 3 3 3s2-1 3-3"/><path d="M8 7L5 4M16 7l3-3"/></svg>',
+      users: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 19c0-3 2.5-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M21 19c0-2.5-1.5-4-4-4"/></svg>',
+      profile: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 19c0-3.5 3-6 7-6s7 2.5 7 6"/><rect x="3" y="3" width="18" height="18" rx="3"/></svg>',
+      admin: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'
+    };
     function renderMenu() {
-
-      const btn = (click, text, extra = 'bg-slate-800 hover:bg-slate-700') => `<button onclick="${click}" class="menu-btn py-3 px-3 text-sm font-extrabold text-white ${extra}">${text}</button>`;
-      return `<section class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-        ${chestReady() ? btn('openChest()', '🎁 Mở rương quà!', 'btn-bun animate-pop') : ''}
-        ${EXAM_SHAPE[state.subject] ? btn(`startExam('${state.subject}')`, `📝 Thi thử ${EXAM_MINUTES} phút`) : ''}
-        ${btn("leaveDuel();show('duel')", '⚔️ Đấu 1 chọi 1')}
-        ${btn("show('wrong')", '📕 Sổ câu sai')}
-        ${DATA[state.subject].mcq.length >= 8 ? btn('startBoss()', '👹 Đấu boss', 'btn-bun') : ''}
-        ${btn('openPet()', '🥟 Nuôi bánh')}
-        ${btn('openMap()', '🗺️ Phiêu lưu')}
-        ${btn('startRain()', '🌧️ Mưa đáp án')}
-        ${btn('reviewDue()', `🧠 Cần ôn: ${dueList().length}`)}
-        ${btn('openCards()', '🃏 Thẻ sưu tầm')}
-        ${btn('openHits()', '💥 Ai đánh mình')}
-        ${btn('buyShield()', X().shield ? '🛡️ Đang có khiên' : '🛡️ Mua khiên (30 XP)')}
-        ${btn('openWar()', '🐉 Boss cả lớp')}
-        ${btn('openPlayers()', '👥 Người chơi')}
-        ${btn('openPlayer(currentUser)', '🪪 Hồ sơ của tôi')}
-        ${isAdmin ? btn("editing=null;show('admin')", '🛠 Quản trị') : ''}
+      const btn = (click, icon, label, extra = 'bg-slate-800 hover:bg-slate-700') =>
+        `<button onclick="${click}" class="menu-btn flex items-center gap-2.5 py-3 px-3.5 text-sm font-extrabold text-white ${extra}">
+          <span class="shrink-0 opacity-90 text-amber-300">${icon}</span><span class="text-left leading-tight">${label}</span>
+        </button>`;
+      return `<section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+        ${chestReady() ? btn('openChest()', ICO.chest, 'Mở rương quà!', 'btn-bun animate-pop') : ''}
+        ${EXAM_SHAPE[state.subject] ? btn(`startExam('${state.subject}')`, ICO.exam, `Thi thử ${EXAM_MINUTES} phút`) : ''}
+        ${btn("leaveDuel();show('duel')", ICO.duel, 'Đấu 1 chọi 1')}
+        ${btn("show('wrong')", ICO.wrong, 'Sổ câu sai')}
+        ${DATA[state.subject].mcq.length >= 8 ? btn('startBoss()', ICO.boss, 'Đấu boss', 'btn-bun') : ''}
+        ${btn('openPet()', ICO.pet, 'Nuôi bánh')}
+        ${btn('openMap()', ICO.map, 'Phiêu lưu')}
+        ${btn('startRain()', ICO.rain, 'Mưa đáp án')}
+        ${btn('reviewDue()', ICO.brain, `Cần ôn: ${dueList().length}`)}
+        ${btn('openCards()', ICO.cards, 'Thẻ sưu tầm')}
+        ${btn('openHits()', ICO.hits, 'Ai đánh mình')}
+        ${btn('buyShield()', ICO.shield, X().shield ? 'Đang có khiên' : 'Mua khiên (30 XP)')}
+        ${btn('openWar()', ICO.war, 'Boss cả lớp')}
+        ${btn('openPlayers()', ICO.users, 'Người chơi')}
+        ${btn('openPlayer(currentUser)', ICO.profile, 'Hồ sơ của tôi')}
+        ${isAdmin ? btn("editing=null;show('admin')", ICO.admin, 'Quản trị') : ''}
       </section>`;
     }
 
@@ -2823,8 +2851,6 @@
     }
 
     // ===== Điểm thưởng, ôn thông minh =====
-    const FREE_UNTIL = '2026-12-30'; // mở giới hạn lượt đến hết ngày này
-    const freeNow = () => today() <= FREE_UNTIL;
     const X = () => (stats.extra ??= {});
     function track(id, ok) {
       const x = X(); x.srs ??= {};
@@ -2844,7 +2870,7 @@
       x.bossWins = (x.bossWins || 0) + 1;
       d.bossWins = (d.bossWins || 0) + 1;
       if (!freeNow() && d.bossWins > 2) { boss.note = 'Hôm nay đã nhận đủ 2 lần RP từ boss.'; return saveStats(); }
-      const n = Math.max(0, Math.min(20, RP_DAILY_CAP - d.rp));
+      const n = freeNow() ? 20 : Math.max(0, Math.min(20, RP_DAILY_CAP - d.rp));
       d.rp += n; boss.note = n ? `Bạn nhận +${n} RP!` : 'Đã chạm giới hạn RP hôm nay.';
       if (n) addRP(n); else saveStats();
     }
